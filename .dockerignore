@@ -1,0 +1,13 @@
+target/
+certs/
+data/
+docs/
+examples/
+scripts/
+*.db
+*.db-wal
+*.db-shm
+.git/
+.DS_Store
+README.md
+docker-compose.yml

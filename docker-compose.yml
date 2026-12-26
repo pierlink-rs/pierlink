@@ -1,0 +1,106 @@
+services:
+  edge:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: pierlink-edge
+    command:
+      - --ingress-addr
+      - 0.0.0.0:8443
+      - --tunnel-addr
+      - 0.0.0.0:9443
+      - --admin-addr
+      - 0.0.0.0:9480
+      - --base-domain
+      - localtest.me
+      - --public-scheme
+      - https
+      - --public-port
+      - "8443"
+      - --db-path
+      - /data/pierlink.db
+      - --tls-cert
+      - /certs/localtest.me.pem
+      - --tls-key
+      - /certs/localtest.me-key.pem
+      - --heartbeat-interval-secs
+      - "${PIERLINK_HEARTBEAT_INTERVAL_SECS:-5}"
+      - --heartbeat-timeout-secs
+      - "${PIERLINK_HEARTBEAT_TIMEOUT_SECS:-15}"
+      - --live-ack-timeout-ms
+      - "${PIERLINK_LIVE_ACK_TIMEOUT_MS:-5000}"
+    ports:
+      - "8443:8443" # Public webhook HTTPS ingress (*.localtest.me)
+      - "9443:9443" # TLS/TCP tunnel control plane
+      - "${PIERLINK_ADMIN_PORT:-9480}:9480" # Local inspect & replay admin API
+    volumes:
+      - ./certs:/certs:ro
+      - edge-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:9480/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  receiver:
+    image: python:3.12-slim
+    container_name: pierlink-receiver
+    command: ["python3", "/app/mock_receiver.py"]
+    environment:
+      PORT: "3000"
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./scripts/mock_receiver.py:/app/mock_receiver.py:ro
+    restart: unless-stopped
+
+  cli:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: pierlink-cli
+    entrypoint: ["pierlink"]
+    command:
+      - connect
+      - --relay
+      - "${PIERLINK_CLI_RELAY:-edge:9443}"
+      - --server-name
+      - relay.localtest.me
+      - --subdomain
+      - demo
+      - --token
+      - dev-token
+      - --target
+      - http://receiver:3000
+      - --ca-cert
+      - /certs/rootCA.pem
+      - --heartbeat-secs
+      - "${PIERLINK_CLI_HEARTBEAT_SECS:-5}"
+      - --reconnect-min-ms
+      - "500"
+      - --reconnect-max-ms
+      - "5000"
+    volumes:
+      - ./certs:/certs:ro
+    depends_on:
+      edge:
+        condition: service_healthy
+      receiver:
+        condition: service_started
+    restart: unless-stopped
+
+  # Optional network fault injector (run with: docker compose --profile chaos up -d)
+  # Use toxiproxy CLI to inject latency / reset_peer / bandwidth limits on edge:9443.
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.9.0
+    container_name: pierlink-toxiproxy
+    profiles: ["chaos"]
+    ports:
+      - "8474:8474" # Toxiproxy HTTP API
+      - "19443:19443" # Proxied tunnel port
+    depends_on:
+      - edge
+
+volumes:
+  edge-data:
