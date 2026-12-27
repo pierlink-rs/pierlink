@@ -9,6 +9,16 @@ pub enum Command {
     Events(EventsConfig),
     Replay(ReplayConfig),
     Status(AdminBaseConfig),
+    Mcp(McpConfig),
+}
+
+#[derive(Debug, Clone)]
+pub struct McpConfig {
+    pub admin: AdminBaseConfig,
+    pub subdomain: Option<String>,
+    pub read_only: bool,
+    pub redact_headers: bool,
+    pub max_body_chars: usize,
 }
 
 #[derive(Debug, Clone)]
@@ -64,7 +74,8 @@ pub fn parse_args() -> Result<Command> {
         "events" => parse_events(&mut args),
         "replay" => parse_replay(&mut args),
         "status" => parse_status(&mut args),
-        other => bail!("unknown subcommand '{other}' (expected: connect, events, replay, status)"),
+        "mcp" => parse_mcp(&mut args),
+        other => bail!("unknown subcommand '{other}' (expected: connect, events, replay, status, mcp)"),
     }
 }
 
@@ -197,6 +208,38 @@ fn parse_status(args: &mut impl Iterator<Item = String>) -> Result<Command> {
     Ok(Command::Status(admin))
 }
 
+fn parse_mcp(args: &mut impl Iterator<Item = String>) -> Result<Command> {
+    let mut cfg = McpConfig {
+        admin: default_admin(),
+        subdomain: env::var("PIERLINK_SUBDOMAIN")
+            .ok()
+            .filter(|s| !s.trim().is_empty()),
+        read_only: env_bool("PIERLINK_MCP_READ_ONLY"),
+        redact_headers: true,
+        max_body_chars: 16_384,
+    };
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "-h" | "--help" => {
+                print_help();
+                std::process::exit(0);
+            }
+            "--admin-url" => cfg.admin.admin_url = next_val(args, &arg)?,
+            "--admin-token" => cfg.admin.admin_token = Some(next_val(args, &arg)?),
+            "--subdomain" => cfg.subdomain = Some(next_val(args, &arg)?),
+            "--read-only" => cfg.read_only = true,
+            "--no-redact" => cfg.redact_headers = false,
+            "--max-body-chars" => {
+                cfg.max_body_chars = next_val(args, &arg)?
+                    .parse()
+                    .context("invalid --max-body-chars")?;
+            }
+            other => bail!("unknown flag for mcp: {other}"),
+        }
+    }
+    Ok(Command::Mcp(cfg))
+}
+
 fn default_admin() -> AdminBaseConfig {
     AdminBaseConfig {
         admin_url: env_or("PIERLINK_ADMIN_URL", "http://127.0.0.1:9480"),
@@ -228,6 +271,7 @@ USAGE:
   pierlink events [--subdomain <name>] [--status all|pending|delivered|failed] [--limit 20]
   pierlink replay <event_id> [--admin-url <url>]
   pierlink status [--admin-url <url>]
+  pierlink mcp [--admin-url <url>] [--subdomain <name>] [--read-only] [--no-redact]
 
 CONNECT OPTIONS:
   --relay <host:port>              Edge tunnel address [default: 127.0.0.1:9443]
@@ -242,6 +286,14 @@ CONNECT OPTIONS:
   --reconnect-min-ms <n>           Initial reconnect backoff ms [default: 500]
   --reconnect-max-ms <n>           Max reconnect backoff ms [default: 10000]
   --forward-timeout-ms <n>         Local HTTP target timeout ms [default: 10000]
-  --no-exit-on-kick                Keep retrying if replaced by another session"
+  --no-exit-on-kick                Keep retrying if replaced by another session
+
+MCP OPTIONS (stdio server for AI assistants):
+  --admin-url <url>                Edge admin/inspect API URL [default: http://127.0.0.1:9480]
+  --admin-token <token>            Optional Bearer token for admin API
+  --subdomain <name>               Optional default subdomain filter
+  --read-only                      Disable write tools (replay_event, replay_pending)
+  --no-redact                      Do not redact sensitive HTTP headers (redaction is ON by default)
+  --max-body-chars <n>             Truncate UTF-8 event bodies beyond n chars [default: 16384]"
     );
 }

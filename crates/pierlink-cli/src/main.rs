@@ -1,6 +1,7 @@
 mod client;
 mod config;
 mod forward;
+mod mcp;
 mod tls;
 
 use anyhow::Result;
@@ -12,12 +13,24 @@ use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    let cmd = parse_args()?;
     let filter = EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| EnvFilter::new("info,pierlink_cli=info"));
-    tracing_subscriber::fmt().with_env_filter(filter).init();
 
-    match parse_args()? {
+    if matches!(cmd, Command::Mcp(_)) {
+        // stdio MCP reserves stdout exclusively for JSON-RPC messages.
+        tracing_subscriber::fmt()
+            .with_env_filter(filter)
+            .with_writer(std::io::stderr)
+            .with_ansi(false)
+            .init();
+    } else {
+        tracing_subscriber::fmt().with_env_filter(filter).init();
+    }
+
+    match cmd {
         Command::Connect(cfg) => client::run_connect_loop(cfg).await,
+        Command::Mcp(cfg) => mcp::run_mcp_stdio(cfg).await,
         Command::Events(cfg) => {
             let client = new_http_client();
             let base = cfg.admin.admin_url.trim_end_matches('/');
