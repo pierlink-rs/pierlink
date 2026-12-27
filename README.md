@@ -8,11 +8,11 @@
   <a href="README.ja.md">日本語</a>
 </p>
 
-> **High-performance Rust webhook debugger & tunnel**: stable subdomain + zombie session takeover + offline edge SQLite buffering (no dropped webhooks) + one-click replay + self-hostable binary.
+> **High-performance Rust webhook debugger & tunnel**: stable subdomain + zombie session takeover + offline edge SQLite buffering (no dropped webhooks) + one-click replay + built-in MCP server + self-hostable binary.
 
 ![Pierlink Demo](docs/demo.gif)
 
-> **Status (`v0.1` local MVP):** Core tunnel, edge buffering, live response passthrough, auto/manual replay, embedded Inspect Web UI, and Toxiproxy chaos tests are implemented and verified locally. Multi-tenant cloud accounts, billing, and single-port `443` ALPN/SNI multiplexing are **not** included in this repository yet.
+> **Status (`v0.1` local MVP):** Core tunnel, edge buffering, live response passthrough, auto/manual replay, embedded Inspect Web UI, built-in `stdio` MCP server (with sensitive header redaction enabled by default), and Toxiproxy chaos tests are implemented and verified locally. Multi-tenant cloud accounts, billing, single-port `443` ALPN/SNI multiplexing, and Streamable HTTP MCP tunneling are **not** included in this repository yet.
 
 ---
 
@@ -22,7 +22,7 @@
 crates/
 ├── pierlink-proto/   # Shared wire protocol frames ([u32 BE len][JSON]), validation & API DTOs
 ├── pierlink-edge/    # Edge relay: TLS/TCP tunnel, HTTPS ingress, SQLite WAL buffer, replay API & Inspect UI
-└── pierlink-cli/     # Local CLI: exponential backoff reconnect, heartbeat watchdog, HTTP forward & ACK, events/replay
+└── pierlink-cli/     # Local CLI: exponential backoff reconnect, heartbeat watchdog, HTTP forward & ACK, events/replay, stdio MCP server
 ```
 
 ### What's Implemented Today
@@ -34,6 +34,7 @@ crates/
 - **Silent TCP blackhole protection:** Heartbeat ping/pong with an idle read watchdog (`max(3 * heartbeat, 6s)`) and per-frame write timeout (`10s`) to detect half-open connections without FIN/RST.
 - **One-click replay & embedded Web Inspect UI:** Zero-dependency single-page UI served by `pierlink-edge` at `http://127.0.0.1:9480/` with flicker-free incremental updates, JSON syntax highlighting, Copy cURL, single & batch replay, and 5 UI languages (`English`, `Español`, `简体中文`, `繁體中文`, `日本語`).
 - **Pure TLS/TCP tunnel:** Avoids UDP/QUIC to work reliably behind restrictive corporate firewalls.
+- **Built-in MCP server (`pierlink mcp`, `stdio`):** Lets AI assistants (Cursor, Claude Desktop, etc.) inspect active sessions, browse/read captured webhook events, build safe `curl` commands, and trigger single/batch replays over JSON-RPC 2.0 — with sensitive headers (`Authorization`, `Cookie`, `Stripe-Signature`, `X-API-Key`, etc.) redacted as `[REDACTED]` by default, logs routed cleanly to `stderr`, and optional `--read-only` mode.
 
 ---
 
@@ -105,10 +106,37 @@ docker compose up -d --build
 > By default `Dockerfile` uses USTC mirrors for faster mainland China builds. Override for upstream/global builds:
 > `docker build --build-arg DEBIAN_MIRROR= --build-arg CARGO_MIRROR_INDEX= .`
 
-### 4. Re-record the Demo GIF / MP4
+### 4. Built-in MCP Server Mode (`pierlink mcp`)
+
+Connect AI assistants to your local Pierlink instance over `stdio` JSON-RPC 2.0 (logs go to `stderr` so `stdout` stays clean):
 
 ```bash
-# Requires Chrome and ffmpeg; runs the real edge, CLI, and mock receiver locally
+cargo build -p pierlink-cli
+# Sensitive headers are redacted by default; pass --read-only to disable replay tools
+./target/debug/pierlink mcp --admin-url http://127.0.0.1:9480 --read-only
+```
+
+Example MCP client config (Cursor / Claude Desktop / etc.):
+
+```json
+{
+  "mcpServers": {
+    "pierlink": {
+      "command": "/path/to/pierlink/target/debug/pierlink",
+      "args": ["mcp", "--admin-url", "http://127.0.0.1:9480"]
+    }
+  }
+}
+```
+
+- **Tools:** `list_sessions`, `list_events`, `get_event`, `build_curl`, plus `replay_event` & `replay_pending` (disabled with `--read-only`)
+- **Resources:** `pierlink://sessions`, `pierlink://events/{event_id}`
+- **Flags:** `--admin-url`, `--admin-token`, `--subdomain`, `--read-only`, `--no-redact` (disable default redaction), `--max-body-chars` (default `16384`)
+
+### 5. Re-record the Demo GIF / MP4
+
+```bash
+# Requires Chrome and ffmpeg; runs real edge, CLI, mock receiver, and stdio MCP server locally
 ./scripts/record_demo.sh
 ```
 

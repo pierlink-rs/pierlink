@@ -8,11 +8,11 @@
   <a href="README.ja.md">日本語</a>
 </p>
 
-> **Depurador de webhooks y túnel en Rust de alto rendimiento**: subdominio fijo + reemplazo de sesiones zombi + búfer offline en SQLite en el borde (sin perder webhooks) + reenvío con un clic + binario autoalojable.
+> **Depurador de webhooks y túnel en Rust de alto rendimiento**: subdominio fijo + reemplazo de sesiones zombi + búfer offline en SQLite en el borde (sin perder webhooks) + reenvío con un clic + servidor MCP integrado + binario autoalojable.
 
 ![Demo de Pierlink](docs/demo.gif)
 
-> **Estado (`v0.1` MVP local):** El túnel principal, el búfer en el borde, el reenvío transparente de respuestas en vivo, el reenvío automático/manual, la interfaz web de inspección integrada y las pruebas de caos con Toxiproxy están implementados y verificados localmente. Las cuentas multitenant en la nube, la facturación y la multiplexación ALPN/SNI en un solo puerto `443` **aún no** están incluidas en este repositorio.
+> **Estado (`v0.1` MVP local):** El túnel principal, el búfer en el borde, el reenvío transparente de respuestas en vivo, el reenvío automático/manual, la interfaz web de inspección integrada, el servidor MCP por `stdio` (con ocultación de encabezados sensibles activa por defecto) y las pruebas de caos con Toxiproxy están implementados y verificados localmente. Las cuentas multitenant en la nube, la facturación, la multiplexación ALPN/SNI en un solo puerto `443` y el túnel MCP Streamable HTTP **aún no** están incluidas en este repositorio.
 
 ---
 
@@ -22,7 +22,7 @@
 crates/
 ├── pierlink-proto/   # Tramas del protocolo ([u32 BE len][JSON]), validación y DTOs de API
 ├── pierlink-edge/    # Servidor relay: túnel TLS/TCP, ingreso HTTPS, búfer SQLite WAL, API de reenvío e interfaz Inspect
-└── pierlink-cli/     # Cliente CLI: reconexión con backoff exponencial, watchdog de heartbeat, reenvío HTTP/ACK y comandos events/replay
+└── pierlink-cli/     # Cliente CLI: reconexión con backoff exponencial, watchdog de heartbeat, reenvío HTTP/ACK, comandos events/replay y servidor MCP stdio
 ```
 
 ### Funcionalidades implementadas hoy
@@ -34,6 +34,7 @@ crates/
 - **Protección contra agujeros negros TCP silenciosos:** Heartbeat ping/pong con watchdog de lectura inactiva (`max(3 * heartbeat, 6s)`) y tiempo límite de escritura por trama (`10s`) para detectar conexiones semiabiertas sin FIN/RST.
 - **Reenvío con un clic e interfaz web Inspect integrada:** Interfaz de una sola página sin dependencias servida por `pierlink-edge` en `http://127.0.0.1:9480/`, con actualizaciones incrementales sin parpadeo, resaltado JSON, botón Copy cURL, reenvío individual/por lotes y 5 idiomas (`English`, `Español`, `简体中文`, `繁體中文`, `日本語`).
 - **Túnel puro TLS/TCP:** Evita UDP/QUIC para funcionar de forma fiable detrás de firewalls corporativos restrictivos.
+- **Servidor MCP integrado (`pierlink mcp`, `stdio`):** Permite que asistentes de IA (Cursor, Claude Desktop, etc.) consulten sesiones activas, inspeccionen webhooks capturados, generen comandos `curl` seguros y ejecuten reenvíos individuales o por lotes mediante JSON-RPC 2.0 — ocultando por defecto encabezados sensibles (`Authorization`, `Cookie`, `Stripe-Signature`, `X-API-Key`, etc.) como `[REDACTED]`, enviando los registros a `stderr` y ofreciendo el modo opcional `--read-only`.
 
 ---
 
@@ -105,10 +106,37 @@ docker compose up -d --build
 > Por defecto `Dockerfile` utiliza espejos de USTC para acelerar la compilación en China continental. Para usar las fuentes oficiales globales:
 > `docker build --build-arg DEBIAN_MIRROR= --build-arg CARGO_MIRROR_INDEX= .`
 
-### 4. Volver a grabar el GIF / MP4 de demostración
+### 4. Modo servidor MCP integrado (`pierlink mcp`)
+
+Conecta asistentes de IA a tu instancia local de Pierlink mediante `stdio` JSON-RPC 2.0 (los registros van a `stderr` para mantener `stdout` limpio):
 
 ```bash
-# Requiere Chrome y ffmpeg; ejecuta el relay, la CLI y un receptor simulado reales en local
+cargo build -p pierlink-cli
+# Los encabezados sensibles se ocultan por defecto; añade --read-only para desactivar los reenvíos
+./target/debug/pierlink mcp --admin-url http://127.0.0.1:9480 --read-only
+```
+
+Ejemplo de configuración para clientes MCP (Cursor / Claude Desktop / etc.):
+
+```json
+{
+  "mcpServers": {
+    "pierlink": {
+      "command": "/path/to/pierlink/target/debug/pierlink",
+      "args": ["mcp", "--admin-url", "http://127.0.0.1:9480"]
+    }
+  }
+}
+```
+
+- **Tools:** `list_sessions`, `list_events`, `get_event`, `build_curl`, además de `replay_event` y `replay_pending` (desactivados con `--read-only`)
+- **Resources:** `pierlink://sessions`, `pierlink://events/{event_id}`
+- **Opciones:** `--admin-url`, `--admin-token`, `--subdomain`, `--read-only`, `--no-redact` (desactiva la ocultación por defecto), `--max-body-chars` (por defecto `16384`)
+
+### 5. Volver a grabar el GIF / MP4 de demostración
+
+```bash
+# Requiere Chrome y ffmpeg; ejecuta el relay, la CLI, un receptor simulado y el servidor MCP stdio reales en local
 ./scripts/record_demo.sh
 ```
 

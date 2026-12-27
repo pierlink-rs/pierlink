@@ -8,11 +8,11 @@
   <a href="README.ja.md">日本語</a>
 </p>
 
-> **Rust 高性能 Webhook 调试与公网隧道**：固定子域名 + 僵尸连接自动顶替 + 离线边缘 SQLite 缓冲不丢单 + 一键重放 + 单文件可自部署。
+> **Rust 高性能 Webhook 调试与公网隧道**：固定子域名 + 僵尸连接自动顶替 + 离线边缘 SQLite 缓冲不丢单 + 一键重放 + 内置 MCP Server + 单文件可自部署。
 
 ![Pierlink 演示动图](docs/demo.gif)
 
-> **当前状态（`v0.1` 本地闭环 MVP）：** 核心隧道、边缘 SQLite 缓冲、在线真实响应透传、自动/手动重放、内嵌 Inspect 调试界面以及 Toxiproxy 真断流混沌测试均已实现并完成本地验证。多租户云端账号、计费系统与 `443` 单端口 ALPN/SNI 复用**尚未**包含在本仓库中。
+> **当前状态（`v0.1` 本地闭环 MVP）：** 核心隧道、边缘 SQLite 缓冲、在线真实响应透传、自动/手动重放、内嵌 Inspect 调试界面、内置 `stdio` MCP Server（默认开启敏感 Header 脱敏）以及 Toxiproxy 真断流混沌测试均已实现并完成本地验证。多租户云端账号、计费系统、`443` 单端口 ALPN/SNI 复用与 Streamable HTTP MCP 穿透**尚未**包含在本仓库中。
 
 ---
 
@@ -22,7 +22,7 @@
 crates/
 ├── pierlink-proto/   # 共享协议帧（[u32 BE 长度][JSON]）、校验与 API DTO
 ├── pierlink-edge/    # 边缘转发服务端：TLS/TCP 隧道、HTTPS 入口、SQLite WAL 缓存、重放 API 与 Inspect 界面
-└── pierlink-cli/     # 本地客户端：指数退避断线重连、心跳看门狗、HTTP 转发与 ACK、查看/重放命令
+└── pierlink-cli/     # 本地客户端：指数退避断线重连、心跳看门狗、HTTP 转发与 ACK、查看/重放命令、stdio MCP Server
 ```
 
 ### 已实现的核心能力
@@ -34,6 +34,7 @@ crates/
 - **静默 TCP 黑洞防护：** 心跳 Ping/Pong 搭配读空闲看门狗（`max(3 * heartbeat, 6s)`）与单帧写超时（`10s`），及时发现无 FIN/RST 的半开死连接并触发重连。
 - **一键重放与内嵌 Web Inspect 界面：** `pierlink-edge` 在 `http://127.0.0.1:9480/` 直接提供零外部依赖单页调试台，支持无闪烁增量更新、JSON 语法高亮、复制 cURL、单条/批量重放及 5 种界面语言（`English`、`Español`、`简体中文`、`繁體中文`、`日本語`）。
 - **纯 TLS/TCP 隧道：** 不依赖 UDP/QUIC，稳定穿过限制严格的办公与企业防火墙。
+- **内置 MCP Server（`pierlink mcp`，`stdio`）：** 让 AI 助手（Cursor、Claude Desktop 等）通过 JSON-RPC 2.0 查看活跃会话、读取 Webhook 详情、生成安全转义的 `curl` 命令并触发单条/批量重放——默认将敏感请求头（`Authorization`、`Cookie`、`Stripe-Signature`、`X-API-Key` 等）脱敏为 `[REDACTED]`，日志严格输出到 `stderr`，并支持 `--read-only` 只读模式。
 
 ---
 
@@ -105,10 +106,37 @@ docker compose up -d --build
 > `Dockerfile` 默认使用 USTC 镜像以加速国内构建。若在海外或 CI 中希望改回官方源，可执行：
 > `docker build --build-arg DEBIAN_MIRROR= --build-arg CARGO_MIRROR_INDEX= .`
 
-### 4. 重新录制演示 GIF / MP4
+### 4. 内置 MCP Server 模式（`pierlink mcp`）
+
+通过 `stdio` JSON-RPC 2.0 将本地 Pierlink 调试能力接入 AI 助手（日志固定输出至 `stderr`，保证 `stdout` 仅含协议帧）：
 
 ```bash
-# 需本机已安装 Chrome 与 ffmpeg；会启动真实服务端、CLI 与模拟接收端录制
+cargo build -p pierlink-cli
+# 默认开启敏感请求头脱敏；加上 --read-only 可禁用重放等写操作
+./target/debug/pierlink mcp --admin-url http://127.0.0.1:9480 --read-only
+```
+
+MCP 客户端配置示例（Cursor / Claude Desktop 等）：
+
+```json
+{
+  "mcpServers": {
+    "pierlink": {
+      "command": "/path/to/pierlink/target/debug/pierlink",
+      "args": ["mcp", "--admin-url", "http://127.0.0.1:9480"]
+    }
+  }
+}
+```
+
+- **Tools：** `list_sessions`、`list_events`、`get_event`、`build_curl`，以及 `replay_event` / `replay_pending`（`--read-only` 下关闭）
+- **Resources：** `pierlink://sessions`、`pierlink://events/{event_id}`
+- **参数：** `--admin-url`、`--admin-token`、`--subdomain`、`--read-only`、`--no-redact`（关闭默认脱敏）、`--max-body-chars`（默认 `16384`）
+
+### 5. 重新录制演示 GIF / MP4
+
+```bash
+# 需本机已安装 Chrome 与 ffmpeg；会启动真实服务端、CLI、模拟接收端与 stdio MCP Server 录制
 ./scripts/record_demo.sh
 ```
 

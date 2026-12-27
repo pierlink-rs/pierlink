@@ -227,15 +227,16 @@ function buildStageHtml() {
   .step-tag.s2 { background: rgba(251, 113, 133, 0.15); border-color: rgba(251, 113, 133, 0.45); color: var(--red); }
   .step-tag.s3 { background: rgba(251, 191, 36, 0.15); border-color: rgba(251, 191, 36, 0.45); color: var(--amber); }
   .step-tag.s4 { background: rgba(52, 211, 153, 0.15); border-color: rgba(52, 211, 153, 0.45); color: var(--green); }
+  .step-tag.s5 { background: rgba(167, 139, 250, 0.18); border-color: rgba(167, 139, 250, 0.5); color: #c4b5fd; }
   .progress {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     min-width: 150px;
     justify-content: flex-end;
   }
   .pip {
-    width: 28px;
+    width: 22px;
     height: 6px;
     border-radius: 999px;
     background: #1e293b;
@@ -334,6 +335,98 @@ function buildStageHtml() {
     border: none;
     background: #0b0f17;
   }
+  .right-body {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .mcp-panel {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px 18px;
+    background: #0b101a;
+    overflow: hidden;
+    z-index: 10;
+  }
+  .mcp-panel.show { display: flex; }
+  .mcp-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .mcp-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: #f8fafc;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .mcp-badges { display: flex; gap: 6px; }
+  .badge {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 999px;
+    border: 1px solid #334155;
+    color: #cbd5e1;
+    background: #0f172a;
+  }
+  .badge.purple { border-color: rgba(167, 139, 250, 0.5); color: #c4b5fd; background: rgba(167, 139, 250, 0.14); }
+  .badge.green { border-color: rgba(52, 211, 153, 0.5); color: #6ee7b7; background: rgba(52, 211, 153, 0.14); }
+  .mcp-card {
+    background: #070b12;
+    border: 1px solid #1e293b;
+    border-radius: 8px;
+    padding: 11px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .mcp-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: #94a3b8;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    display: flex;
+    justify-content: space-between;
+  }
+  .mcp-pre {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    line-height: 1.48;
+    color: #e2e8f0;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .hl-key { color: #7dd3fc; }
+  .hl-str { color: #86efac; }
+  .hl-red { color: #fbbf24; font-weight: 700; background: rgba(251, 191, 36, 0.14); padding: 0 4px; border-radius: 3px; }
+  .hl-bool { color: #c4b5fd; font-weight: 700; }
+  .mcp-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .tool-chip {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: #e2e8f0;
+    background: #111827;
+    border: 1px solid #334155;
+    border-radius: 5px;
+    padding: 3px 8px;
+  }
+  .tool-chip.write { border-color: rgba(167, 139, 250, 0.45); color: #ddd6fe; }
   .click-ring {
     position: fixed;
     width: 34px;
@@ -358,7 +451,7 @@ function buildStageHtml() {
       <span>Pierlink</span>
     </div>
     <div class="caption-center">
-      <span id="stepTag" class="step-tag">STEP 1/4</span>
+      <span id="stepTag" class="step-tag">1/5</span>
       <span id="stepText">Stable HTTPS Subdomain · Zero Config</span>
     </div>
     <div class="progress">
@@ -366,6 +459,7 @@ function buildStageHtml() {
       <span id="pip2" class="pip"></span>
       <span id="pip3" class="pip"></span>
       <span id="pip4" class="pip"></span>
+      <span id="pip5" class="pip"></span>
     </div>
   </header>
 
@@ -381,9 +475,12 @@ function buildStageHtml() {
     <section class="win">
       <div class="win-bar">
         <div class="dots"><i class="r"></i><i class="y"></i><i class="g"></i></div>
-        <div class="addr">http://127.0.0.1:9480/ — Web Inspect &amp; Replay</div>
+        <div id="rightAddr" class="addr">http://127.0.0.1:9480/ — Web Inspect &amp; Replay</div>
       </div>
-      <iframe id="inspectFrame" src="/inspect"></iframe>
+      <div class="right-body">
+        <iframe id="inspectFrame" src="/inspect"></iframe>
+        <div id="mcpPanel" class="mcp-panel"></div>
+      </div>
     </section>
   </main>
 </div>
@@ -404,10 +501,19 @@ function buildStageHtml() {
       tag.textContent = tagText;
       tag.className = "step-tag" + (n > 1 ? " s" + n : "");
       document.getElementById("stepText").textContent = captionText;
-      for (let i = 1; i <= 4; i++) {
+      for (let i = 1; i <= 5; i++) {
         const pip = document.getElementById("pip" + i);
         pip.className = "pip" + (i < n ? " done" : (i === n ? " active" : ""));
       }
+    },
+    showMcpPanel(addrText, html) {
+      document.getElementById("rightAddr").textContent = addrText;
+      const panel = document.getElementById("mcpPanel");
+      panel.innerHTML = html;
+      panel.className = "mcp-panel show";
+    },
+    hideMcpPanel() {
+      document.getElementById("mcpPanel").className = "mcp-panel";
     },
     addLine(html) {
       lines.push('<div class="line">' + html + '</div>');
@@ -499,6 +605,75 @@ function sendWebhook(pathSuffix, payload, extraHeaders = {}) {
     req.write(body);
     req.end();
   });
+}
+
+async function runMcpDemo(adminUrl) {
+  const mcp = spawn(CLI_BIN, ["mcp", "--admin-url", adminUrl], {
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+  let buf = "";
+  const pending = new Map();
+  let stderrLog = "";
+
+  mcp.stdout.on("data", (chunk) => {
+    buf += chunk.toString("utf8");
+    const parts = buf.split("\n");
+    buf = parts.pop() || "";
+    for (const line of parts) {
+      if (!line.trim()) continue;
+      const msg = JSON.parse(line);
+      if (msg.id && pending.has(msg.id)) {
+        pending.get(msg.id)(msg);
+        pending.delete(msg.id);
+      }
+    }
+  });
+  mcp.stderr.on("data", (c) => {
+    stderrLog += c.toString("utf8");
+  });
+
+  const rpc = (id, method, params = {}) =>
+    new Promise((resolve) => {
+      pending.set(id, resolve);
+      mcp.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n");
+    });
+
+  const init = await rpc(1, "initialize", {
+    protocolVersion: "2025-03-26",
+    capabilities: {},
+    clientInfo: { name: "demo-host", version: "0.1" },
+  });
+  mcp.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
+
+  const toolsResp = await rpc(2, "tools/list");
+  const eventsResp = await rpc(3, "tools/call", {
+    name: "list_events",
+    arguments: { subdomain: SUBDOMAIN, limit: 2 },
+  });
+  const events = JSON.parse(eventsResp.result.content[0].text);
+  const targetEventId = events[0].event_id;
+
+  const detailResp = await rpc(4, "tools/call", {
+    name: "get_event",
+    arguments: { event_id: targetEventId },
+  });
+  const detail = JSON.parse(detailResp.result.content[0].text);
+
+  const replayResp = await rpc(5, "tools/call", {
+    name: "replay_event",
+    arguments: { event_id: targetEventId },
+  });
+  const replay = JSON.parse(replayResp.result.content[0].text);
+
+  mcp.kill("SIGTERM");
+  return {
+    protocolVersion: init.result.protocolVersion,
+    toolNames: toolsResp.result.tools.map((t) => t.name),
+    targetEventId,
+    detail,
+    replay,
+    stderrLog: stderrLog.trim(),
+  };
 }
 
 function escapeHtml(s) {
@@ -808,13 +983,13 @@ async function main() {
   }
 
   // =========================================================================
-  // SHOT 1 (0–5s): One-command fixed subdomain startup
+  // SHOT 1 (0–4.5s): One-command fixed subdomain startup
   // =========================================================================
-  await cdp.eval(`window.__demo.setStep(1, "1/4", "Stable HTTPS Subdomain · Zero Config")`);
-  await snap(6); // 0.5s clean intro
+  await cdp.eval(`window.__demo.setStep(1, "1/5", "Stable HTTPS Subdomain · Zero Config")`);
+  await snap(5); // clean intro
 
   const startCmd = `pierlink connect --subdomain ${SUBDOMAIN} --target :3000`;
-  await typeCmd(startCmd, 5); // ~1.0s
+  await typeCmd(startCmd, 5);
 
   const cli1 = startCli();
   await sleep(650);
@@ -824,16 +999,16 @@ async function main() {
   await cdp.eval(
     `window.__demo.addLine('<span class="ok">✓</span> Fixed HTTPS URL ready · no warning interstitial')`
   );
-  await holdFrames(34, cli1); // hold green online state ~2.8s -> total Shot 1 ~5.0s
+  await holdFrames(26, cli1);
 
   // =========================================================================
-  // SHOT 2 (5–11s): Receive live Stripe webhook (500 bug) & inspect details
+  // SHOT 2: Receive live Stripe webhook (500 bug) & inspect details
   // =========================================================================
-  await cdp.eval(`window.__demo.setStep(2, "2/4", "Live Webhook · Inspect 500 Bug")`);
+  await cdp.eval(`window.__demo.setStep(2, "2/5", "Live Webhook · Inspect 500 Bug")`);
   await cdp.eval(
     `window.__demo.addLine('<span class="dim"># External Stripe webhook hits fixed URL</span>')`
   );
-  await snap(4);
+  await snap(3);
 
   const liveResp = await sendWebhook("/webhooks/stripe", FAKE_STRIPE_PAYLOAD, {
     "Stripe-Signature": "t=1735200000,v1=demo_fake_sig_000",
@@ -845,30 +1020,30 @@ async function main() {
   );
   await cdp.eval(`window.__demo.refreshIframe()`);
   await sleep(600);
-  await holdFrames(28, cli1); // show JSON body & failed 500 badge (~2.3s)
+  await holdFrames(22, cli1);
 
   // Scroll right detail pane briefly to highlight Stripe-Signature header
   await cdp.eval(`window.__demo.scrollIframeDetail(260)`);
-  await holdFrames(22, cli1); // ~1.8s showing headers
+  await holdFrames(16, cli1);
   await cdp.eval(`window.__demo.scrollIframeDetail(0)`);
-  await holdFrames(10, cli1); // ~0.8s back to top
+  await holdFrames(6, cli1);
 
   // =========================================================================
-  // SHOT 3 (11–18s): Disconnect CLI -> offline webhook buffered (202)
+  // SHOT 3: Disconnect CLI -> offline webhook buffered (202)
   // =========================================================================
-  await cdp.eval(`window.__demo.setStep(3, "3/4", "Offline? Edge Buffers (202)")`);
+  await cdp.eval(`window.__demo.setStep(3, "3/5", "Offline? Edge Buffers (202)")`);
   await cdp.eval(
     `window.__demo.addLine('<span class="warn">^C</span> <span class="dim">CLI stopped (laptop closed / network drop)</span>')`
   );
   cli1.proc.kill("SIGKILL");
   await sleep(650);
   await cdp.eval(`window.__demo.refreshIframe()`);
-  await holdFrames(18, null); // show amber offline pill (~1.5s)
+  await holdFrames(14, null);
 
   await cdp.eval(
     `window.__demo.addLine('<span class="dim"># New Stripe webhook arrives while OFFLINE</span>')`
   );
-  await snap(4);
+  await snap(3);
   const offResp = await sendWebhook("/webhooks/stripe?retry=offline", FAKE_STRIPE_OFFLINE_PAYLOAD, {
     "Stripe-Signature": "t=1735200012,v1=demo_fake_sig_001",
   });
@@ -877,12 +1052,12 @@ async function main() {
   );
   await sleep(450);
   await cdp.eval(`window.__demo.refreshIframe()`);
-  await holdFrames(38, null); // clearly show pending seq=2 + failed seq=1 (~3.2s)
+  await holdFrames(28, null);
 
   // =========================================================================
-  // SHOT 4 (18–25s): Same domain reconnect -> auto-replay + 1-click replay
+  // SHOT 4: Same domain reconnect -> auto-replay + 1-click replay
   // =========================================================================
-  await cdp.eval(`window.__demo.setStep(4, "4/4", "Same Domain · Auto & 1-Click Replay")`);
+  await cdp.eval(`window.__demo.setStep(4, "4/5", "Same Domain · Auto & 1-Click Replay")`);
   bugMode = false; // local bug fixed!
   await cdp.eval(
     `window.__demo.addLine('<span class="ok">✓</span> <span class="dim">Local bug fixed — reconnecting same command…</span>')`
@@ -893,21 +1068,21 @@ async function main() {
   await sleep(800);
   await flushQueue(cli2);
   await cdp.eval(`window.__demo.refreshIframe()`);
-  await holdFrames(22, cli2); // show seq=2 auto-replayed to 200 OK (~1.8s)
+  await holdFrames(16, cli2);
 
   // Select the failed seq=1 row (second row in desc list)
   const selectedRow = await cdp.eval(`window.__demo.showRingAtIframeEl('.event-row:nth-child(2)')`);
   if (!selectedRow) throw new Error("Failed to locate .event-row:nth-child(2) inside Inspect UI");
-  await holdFrames(6, cli2);
+  await holdFrames(5, cli2);
   await cdp.eval(`window.__demo.clickIframeEl('.event-row:nth-child(2)')`);
   await sleep(450);
   await cdp.eval(`window.__demo.hideRing()`);
-  await holdFrames(6, cli2);
+  await holdFrames(5, cli2);
 
   // Highlight and click the real "Replay Event" button
   const foundReplay = await cdp.eval(`window.__demo.showRingAtIframeEl('#replayOneBtn')`);
   if (!foundReplay) throw new Error("Failed to locate #replayOneBtn inside Inspect UI");
-  await holdFrames(8, cli2);
+  await holdFrames(6, cli2);
   await cdp.eval(`window.__demo.clickIframeEl('#replayOneBtn')`);
   await sleep(600);
   await cdp.eval(`window.__demo.hideRing()`);
@@ -917,7 +1092,78 @@ async function main() {
   await cdp.eval(
     `window.__demo.addLine('<span class="ok">✓ All callbacks delivered (seq 1 &amp; 2 -> 200 OK)</span>')`
   );
-  await holdFrames(26, cli2); // final celebratory hold (~2.1s)
+  await holdFrames(16, cli2);
+
+  // =========================================================================
+  // SHOT 5: Real built-in stdio MCP Server (redacted headers + AI replay)
+  // =========================================================================
+  await cdp.eval(`window.__demo.setStep(5, "5/5", "Built-in MCP Server · Redacted by Default")`);
+  const mcpCmd = `pierlink mcp --admin-url http://127.0.0.1:9480`;
+  await typeCmd(mcpCmd, 6);
+
+  const mcpRes = await runMcpDemo(`http://127.0.0.1:${ADMIN_PORT}`);
+  const sigHeader = mcpRes.detail.headers.find(
+    ([k]) => k.toLowerCase() === "stripe-signature"
+  );
+  const sigVal = sigHeader ? sigHeader[1] : "[REDACTED]";
+  const shortId = mcpRes.targetEventId.slice(0, 8) + "…";
+
+  await cdp.eval(
+    `window.__demo.addLine('<span class="dim">stderr:</span> <span class="dim">redact_headers=true (stdout clean)</span>')`
+  );
+  await cdp.eval(
+    `window.__demo.addLine('<span class="ok">✓</span> initialize <span class="dim">protocol=${escapeHtml(mcpRes.protocolVersion)}</span> · ${mcpRes.toolNames.length} tools')`
+  );
+  await cdp.eval(
+    `window.__demo.addLine('<span class="tag-replay">MCP</span> get_event <span class="dim">${escapeHtml(shortId)}</span> · stripe-signature=<span class="warn">${escapeHtml(sigVal)}</span>')`
+  );
+  await cdp.eval(
+    `window.__demo.addLine('<span class="tag-replay">MCP</span> replay_event <span class="dim">-></span> <span class="ok">dispatched=${mcpRes.replay.dispatched}</span>')`
+  );
+
+  const toolChipsHtml = mcpRes.toolNames
+    .map((n) => {
+      const cls = n.startsWith("replay") ? "tool-chip write" : "tool-chip";
+      return `<span class="${cls}">${escapeHtml(n)}</span>`;
+    })
+    .join("");
+
+  const mcpPanelHtml = `
+    <div class="mcp-head">
+      <div class="mcp-title">AI Assistant Integration (stdio MCP)</div>
+      <div class="mcp-badges">
+        <span class="badge purple">JSON-RPC ${escapeHtml(mcpRes.protocolVersion)}</span>
+        <span class="badge green">headers_redacted: ${mcpRes.detail.headers_redacted}</span>
+      </div>
+    </div>
+    <div class="mcp-card">
+      <div class="mcp-label"><span>Exposed Tools (add --read-only to lock writes)</span><span>Resources: 2</span></div>
+      <div class="mcp-tools">${toolChipsHtml}</div>
+    </div>
+    <div class="mcp-card">
+      <div class="mcp-label"><span>tools/call → get_event</span><span>${escapeHtml(shortId)}</span></div>
+      <pre class="mcp-pre">{
+  <span class="hl-key">"headers_redacted"</span>: <span class="hl-bool">${mcpRes.detail.headers_redacted}</span>,
+  <span class="hl-key">"headers"</span>: [
+    [<span class="hl-str">"content-type"</span>, <span class="hl-str">"application/json"</span>],
+    [<span class="hl-str">"stripe-signature"</span>, <span class="hl-red">"${escapeHtml(sigVal)}"</span>]
+  ]
+}</pre>
+    </div>
+    <div class="mcp-card">
+      <div class="mcp-label"><span>tools/call → replay_event</span><span>LIVE RESULT</span></div>
+      <pre class="mcp-pre">{ <span class="hl-key">"event_id"</span>: <span class="hl-str">"${escapeHtml(shortId)}"</span>, <span class="hl-key">"dispatched"</span>: <span class="hl-bool">${mcpRes.replay.dispatched}</span>, <span class="hl-key">"status"</span>: <span class="hl-str">"${escapeHtml(mcpRes.replay.status)}"</span> }</pre>
+    </div>
+    <div class="mcp-card">
+      <div class="mcp-label"><span>Cursor / Claude Desktop config</span><span>mcpServers</span></div>
+      <pre class="mcp-pre">{ <span class="hl-key">"pierlink"</span>: { <span class="hl-key">"command"</span>: <span class="hl-str">"pierlink"</span>, <span class="hl-key">"args"</span>: [<span class="hl-str">"mcp"</span>, <span class="hl-str">"--admin-url"</span>, <span class="hl-str">"http://127.0.0.1:9480"</span>] } }</pre>
+    </div>
+  `;
+
+  await cdp.eval(
+    `window.__demo.showMcpPanel("MCP stdio — Cursor / Claude Desktop / AI Agents", ${JSON.stringify(mcpPanelHtml)})`
+  );
+  await holdFrames(46, cli2); // comfortable ~3.8s final hold to read MCP redaction + config
 
   console.log(`[record_demo] Captured ${frameIdx} frames (${(frameIdx / FPS).toFixed(2)}s @ ${FPS}fps)`);
 

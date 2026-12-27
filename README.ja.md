@@ -8,11 +8,11 @@
   <strong>日本語</strong>
 </p>
 
-> **Rust 製の高性能 Webhook デバッガ & トンネル**: 固定サブドメイン + ゾンビセッション自動引き継ぎ + オフライン時のエッジ SQLite バッファ（取りこぼしゼロ）+ ワンクリック再送 + セルフホスト対応バイナリ。
+> **Rust 製の高性能 Webhook デバッガ & トンネル**: 固定サブドメイン + ゾンビセッション自動引き継ぎ + オフライン時のエッジ SQLite バッファ（取りこぼしゼロ）+ ワンクリック再送 + 内蔵 MCP Server + セルフホスト対応バイナリ。
 
 ![Pierlink デモ](docs/demo.gif)
 
-> **現在のステータス（`v0.1` ローカル MVP）:** コアトンネル、エッジバッファリング、オンライン時のレスポンス透過、自動/手動リプレイ、内蔵 Inspect Web UI、Toxiproxy カオステストを実装・検証済みです。マルチテナントクラウドアカウント、課金機能、単一ポート `443` の ALPN/SNI 多重化は本リポジトリには**まだ含まれていません**。
+> **現在のステータス（`v0.1` ローカル MVP）:** コアトンネル、エッジバッファリング、オンライン時のレスポンス透過、自動/手動リプレイ、内蔵 Inspect Web UI、内蔵 `stdio` MCP Server（機密ヘッダーの自動マスクをデフォルト有効化）、Toxiproxy カオステストを実装・検証済みです。マルチテナントクラウドアカウント、課金機能、単一ポート `443` の ALPN/SNI 多重化、Streamable HTTP MCP トンネリングは本リポジトリには**まだ含まれていません**。
 
 ---
 
@@ -22,7 +22,7 @@
 crates/
 ├── pierlink-proto/   # 共有プロトコルフレーム（[u32 BE 長][JSON]）、バリデーション、API DTO
 ├── pierlink-edge/    # エッジリレー：TLS/TCP トンネル、HTTPS イングレス、SQLite WAL バッファ、リプレイ API、Inspect UI
-└── pierlink-cli/     # ローカル CLI：指数バックオフ再接続、ハートビート監視、HTTP 転送 & ACK、events/replay コマンド
+└── pierlink-cli/     # ローカル CLI：指数バックオフ再接続、ハートビート監視、HTTP 転送 & ACK、events/replay コマンド、stdio MCP Server
 ```
 
 ### 実装済みの機能
@@ -34,6 +34,7 @@ crates/
 - **サイレント TCP ブラックホール対策:** ハートビート Ping/Pong に加え、アイドル読み取りウォッチドッグ（`max(3 * heartbeat, 6s)`）とフレーム書き込みタイムアウト（`10s`）を備え、FIN/RST なしのハーフオープン切断を検知して再接続します。
 - **ワンクリック再送と内蔵 Web Inspect UI:** 外部依存ゼロのシングルページ UI を `pierlink-edge` が `http://127.0.0.1:9480/` で配信。ちらつきのない差分更新、JSON シンタックスハイライト、cURL コピー、単体/一括リプレイ、5 言語対応（`English`、`Español`、`简体中文`、`繁體中文`、`日本語`）。
 - **純粋な TLS/TCP トンネル:** UDP/QUIC を使用しないため、制限の厳しい企業ファイアウォール環境でも安定動作します。
+- **内蔵 MCP Server（`pierlink mcp`、`stdio`）:** AI アシスタント（Cursor、Claude Desktop など）から JSON-RPC 2.0 経由でセッション確認、Webhook 詳細取得、安全な `curl` 生成、単体/一括リプレイを実行可能。`Authorization`、`Cookie`、`Stripe-Signature`、`X-API-Key` などの機密ヘッダーはデフォルトで `[REDACTED]` にマスクされ、ログは `stderr` に分離出力されます（`--read-only` モード対応）。
 
 ---
 
@@ -105,10 +106,37 @@ docker compose up -d --build
 > `Dockerfile` はデフォルトで中国本土向け USTC ミラーを使用します。公式ソースを使う場合は次のように上書きしてください：
 > `docker build --build-arg DEBIAN_MIRROR= --build-arg CARGO_MIRROR_INDEX= .`
 
-### 4. デモ GIF / MP4 の再録画
+### 4. 内蔵 MCP Server モード（`pierlink mcp`）
+
+`stdio` JSON-RPC 2.0 経由でローカルの Pierlink を AI アシスタントに接続できます（ログは `stderr` に出力し、`stdout` はプロトコル専用に保たれます）：
 
 ```bash
-# Chrome と ffmpeg が必要です。実際の edge・CLI・モック受信サーバーをローカル起動して録画します
+cargo build -p pierlink-cli
+# 機密ヘッダーはデフォルトでマスクされます。再送を禁止する場合は --read-only を付けてください
+./target/debug/pierlink mcp --admin-url http://127.0.0.1:9480 --read-only
+```
+
+MCP クライアント設定例（Cursor / Claude Desktop など）：
+
+```json
+{
+  "mcpServers": {
+    "pierlink": {
+      "command": "/path/to/pierlink/target/debug/pierlink",
+      "args": ["mcp", "--admin-url", "http://127.0.0.1:9480"]
+    }
+  }
+}
+```
+
+- **Tools:** `list_sessions`、`list_events`、`get_event`、`build_curl`、および `replay_event` / `replay_pending`（`--read-only` 時は無効）
+- **Resources:** `pierlink://sessions`、`pierlink://events/{event_id}`
+- **オプション:** `--admin-url`、`--admin-token`、`--subdomain`、`--read-only`、`--no-redact`（デフォルトのマスクを解除）、`--max-body-chars`（デフォルト `16384`）
+
+### 5. デモ GIF / MP4 の再録画
+
+```bash
+# Chrome と ffmpeg が必要です。実際の edge・CLI・モック受信サーバー・stdio MCP Server をローカル起動して録画します
 ./scripts/record_demo.sh
 ```
 
