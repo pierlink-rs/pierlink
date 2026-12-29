@@ -1,15 +1,19 @@
 [package]
-name = "pierlink-edge"
+name = "tunbay-edge"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+description = "Edge relay server for Tunbay with TLS/TCP tunneling, SQLite WAL buffering, replay API, and Inspect UI"
+repository.workspace = true
+homepage.workspace = true
+readme = "../../README.md"
 
 [[bin]]
-name = "pierlink-edge"
+name = "tunbay-edge"
 path = "src/main.rs"
 
 [dependencies]
-pierlink-proto.workspace = true
+tunbay-proto.workspace = true
 anyhow.workspace = true
 axum.workspace = true
 base64.workspace = true

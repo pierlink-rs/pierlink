@@ -2,7 +2,7 @@ use crate::config::McpConfig;
 use crate::forward::{admin_request, new_http_client, HttpClient};
 use anyhow::{bail, Context, Result};
 use http::Method;
-use pierlink_proto::{
+use tunbay_proto::{
     is_hop_by_hop_header, validate_subdomain, EventDetailDto, EventSummaryDto, HeaderPair,
     ReplayResponse, SessionSummaryDto,
 };
@@ -23,7 +23,7 @@ const SENSITIVE_HEADER_EXACT: &[&str] = &[
     "x-auth-token",
     "x-access-token",
     "x-admin-token",
-    "x-pierlink-token",
+    "x-tunbay-token",
     "stripe-signature",
     "x-hub-signature",
     "x-hub-signature-256",
@@ -119,8 +119,8 @@ impl McpServer {
                 id,
                 json!({
                     "resources": [{
-                        "uri": "pierlink://sessions",
-                        "name": "Active Pierlink Sessions",
+                        "uri": "tunbay://sessions",
+                        "name": "Active Tunbay Sessions",
                         "description": "Currently connected tunnel sessions and pending event counts",
                         "mimeType": "application/json"
                     }]
@@ -130,8 +130,8 @@ impl McpServer {
                 id,
                 json!({
                     "resourceTemplates": [{
-                        "uriTemplate": "pierlink://events/{event_id}",
-                        "name": "Pierlink Webhook Event Detail",
+                        "uriTemplate": "tunbay://events/{event_id}",
+                        "name": "Tunbay Webhook Event Detail",
                         "description": "Detailed webhook headers and body (sensitive headers redacted by default)",
                         "mimeType": "application/json"
                     }]
@@ -165,7 +165,7 @@ impl McpServer {
                     "resources": {}
                 },
                 "serverInfo": {
-                    "name": "pierlink",
+                    "name": "tunbay",
                     "version": env!("CARGO_PKG_VERSION")
                 }
             }),
@@ -176,7 +176,7 @@ impl McpServer {
         let mut tools = vec![
             json!({
                 "name": "list_sessions",
-                "description": "List active Pierlink tunnel sessions and pending buffered event counts.",
+                "description": "List active Tunbay tunnel sessions and pending buffered event counts.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {},
@@ -185,7 +185,7 @@ impl McpServer {
             }),
             json!({
                 "name": "list_events",
-                "description": "List recent webhook events recorded by pierlink-edge.",
+                "description": "List recent webhook events recorded by tunbay-edge.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -299,7 +299,7 @@ impl McpServer {
             "replay_event" => {
                 if self.cfg.read_only {
                     Err(anyhow::anyhow!(
-                        "replay_event is disabled because pierlink mcp is running in --read-only mode"
+                        "replay_event is disabled because tunbay mcp is running in --read-only mode"
                     ))
                 } else {
                     self.tool_replay_event(&args).await
@@ -308,7 +308,7 @@ impl McpServer {
             "replay_pending" => {
                 if self.cfg.read_only {
                     Err(anyhow::anyhow!(
-                        "replay_pending is disabled because pierlink mcp is running in --read-only mode"
+                        "replay_pending is disabled because tunbay mcp is running in --read-only mode"
                     ))
                 } else {
                     self.tool_replay_pending(&args).await
@@ -342,9 +342,9 @@ impl McpServer {
             return json_rpc_error(id, -32602, "invalid params: missing resource uri");
         };
 
-        let result = if uri == "pierlink://sessions" {
+        let result = if uri == "tunbay://sessions" {
             self.tool_list_sessions().await
-        } else if let Some(event_id) = uri.strip_prefix("pierlink://events/") {
+        } else if let Some(event_id) = uri.strip_prefix("tunbay://events/") {
             self.fetch_event_json(event_id).await
         } else {
             return json_rpc_error(id, -32002, &format!("resource not found: {uri}"));
@@ -533,7 +533,7 @@ pub async fn run_mcp_stdio(cfg: McpConfig) -> Result<()> {
         subdomain = ?cfg.subdomain,
         read_only = cfg.read_only,
         redact_headers = cfg.redact_headers,
-        "starting pierlink MCP stdio server"
+        "starting tunbay MCP stdio server"
     );
 
     let server = McpServer::new(cfg);
@@ -623,7 +623,7 @@ pub fn build_curl_command(
         shell_quote(&full_url)
     )];
     for (k, v) in headers {
-        if is_hop_by_hop_header(&k) || k.to_ascii_lowercase().starts_with("x-pierlink-") {
+        if is_hop_by_hop_header(&k) || k.to_ascii_lowercase().starts_with("x-tunbay-") {
             continue;
         }
         parts.push(format!("-H {}", shell_quote(&format!("{k}: {v}"))));
@@ -693,7 +693,7 @@ mod tests {
     use hyper_util::rt::TokioIo;
     use http_body_util::Full;
     use bytes::Bytes;
-    use pierlink_proto::{EventStatus, EventSummaryDto};
+    use tunbay_proto::{EventStatus, EventSummaryDto};
     use tokio::net::TcpListener;
 
     fn sample_detail() -> EventDetailDto {
@@ -808,7 +808,7 @@ mod tests {
         assert!(!is_sensitive_header("content-type"));
         assert!(!is_sensitive_header("user-agent"));
         assert!(!is_sensitive_header("x-request-id"));
-        assert!(!is_sensitive_header("x-pierlink-event-id"));
+        assert!(!is_sensitive_header("x-tunbay-event-id"));
 
         let redacted = redact_headers(&sample_detail().headers);
         let auth = redacted.iter().find(|(k, _)| k == "authorization").unwrap();
@@ -844,7 +844,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(init["result"]["protocolVersion"], "2025-03-26");
-        assert_eq!(init["result"]["serverInfo"]["name"], "pierlink");
+        assert_eq!(init["result"]["serverInfo"]["name"], "tunbay");
 
         // Notification produces no output
         assert!(server
@@ -915,7 +915,7 @@ mod tests {
 
         // resources/read returns redacted event JSON
         let res = server
-            .handle_line(r#"{"jsonrpc":"2.0","id":8,"method":"resources/read","params":{"uri":"pierlink://events/evt-123"}}"#)
+            .handle_line(r#"{"jsonrpc":"2.0","id":8,"method":"resources/read","params":{"uri":"tunbay://events/evt-123"}}"#)
             .await
             .unwrap();
         let res_text = res["result"]["contents"][0]["text"].as_str().unwrap();

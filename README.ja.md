@@ -1,4 +1,4 @@
-# Pierlink
+# Tunbay
 
 <p align="center">
   <a href="README.md">English</a> ·
@@ -10,7 +10,7 @@
 
 > **Rust 製の高性能 Webhook デバッガ & トンネル**: 固定サブドメイン + ゾンビセッション自動引き継ぎ + オフライン時のエッジ SQLite バッファ（取りこぼしゼロ）+ ワンクリック再送 + 内蔵 MCP Server + セルフホスト対応バイナリ。
 
-![Pierlink デモ](docs/demo.gif)
+![Tunbay デモ](docs/demo.gif)
 
 > **現在のステータス（`v0.1` ローカル MVP）:** コアトンネル、エッジバッファリング、オンライン時のレスポンス透過、自動/手動リプレイ、内蔵 Inspect Web UI、内蔵 `stdio` MCP Server（機密ヘッダーの自動マスクをデフォルト有効化）、Toxiproxy カオステストを実装・検証済みです。マルチテナントクラウドアカウント、課金機能、単一ポート `443` の ALPN/SNI 多重化、Streamable HTTP MCP トンネリングは本リポジトリには**まだ含まれていません**。
 
@@ -20,21 +20,21 @@
 
 ```text
 crates/
-├── pierlink-proto/   # 共有プロトコルフレーム（[u32 BE 長][JSON]）、バリデーション、API DTO
-├── pierlink-edge/    # エッジリレー：TLS/TCP トンネル、HTTPS イングレス、SQLite WAL バッファ、リプレイ API、Inspect UI
-└── pierlink-cli/     # ローカル CLI：指数バックオフ再接続、ハートビート監視、HTTP 転送 & ACK、events/replay コマンド、stdio MCP Server
+├── tunbay-proto/   # 共有プロトコルフレーム（[u32 BE 長][JSON]）、バリデーション、API DTO
+├── tunbay-edge/    # エッジリレー：TLS/TCP トンネル、HTTPS イングレス、SQLite WAL バッファ、リプレイ API、Inspect UI
+└── tunbay/         # ローカル CLI：指数バックオフ再接続、ハートビート監視、HTTP 転送 & ACK、events/replay コマンド、stdio MCP Server
 ```
 
 ### 実装済みの機能
 
 - **固定サブドメインとゾンビセッション引き継ぎ:** 同一サブドメインと有効なトークンで再接続すると、古いセッションをアトミックに置換（`Kicked` フレーム送信）し、予期しない切断後もサブドメインがロックされません。
 - **At-least-once エッジバッファリング（SQLite WAL）:** 受信した Webhook は転送前に永続化されます（デフォルト上限 `512 KiB`、`24h` 保持・定期自動削除）。
-- **オンライン時のレスポンス透過:** CLI 接続中はローカルサービスの HTTP ステータス・ヘッダー・ボディをそのまま返却します（`text/plain` `success` や Slack `url_verification` 等の厳格なコールバックに対応）。メタデータとして `X-Pierlink-Event-Id`、`X-Pierlink-Seq`、`X-Pierlink-Status`、`X-Pierlink-Latency-Ms` を付与します。
-- **オフライン保存と再接続時の自動リプレイ:** CLI がオフラインまたはタイムアウトした際はリクエストを保存して `202 Accepted`（`X-Pierlink-Status: buffered`）を返し、再接続時に未期限切れの `pending` イベントを `seq` 昇順で自動再送します。
+- **オンライン時のレスポンス透過:** CLI 接続中はローカルサービスの HTTP ステータス・ヘッダー・ボディをそのまま返却します（`text/plain` `success` や Slack `url_verification` 等の厳格なコールバックに対応）。メタデータとして `X-Tunbay-Event-Id`、`X-Tunbay-Seq`、`X-Tunbay-Status`、`X-Tunbay-Latency-Ms` を付与します。
+- **オフライン保存と再接続時の自動リプレイ:** CLI がオフラインまたはタイムアウトした際はリクエストを保存して `202 Accepted`（`X-Tunbay-Status: buffered`）を返し、再接続時に未期限切れの `pending` イベントを `seq` 昇順で自動再送します。
 - **サイレント TCP ブラックホール対策:** ハートビート Ping/Pong に加え、アイドル読み取りウォッチドッグ（`max(3 * heartbeat, 6s)`）とフレーム書き込みタイムアウト（`10s`）を備え、FIN/RST なしのハーフオープン切断を検知して再接続します。
-- **ワンクリック再送と内蔵 Web Inspect UI:** 外部依存ゼロのシングルページ UI を `pierlink-edge` が `http://127.0.0.1:9480/` で配信。ちらつきのない差分更新、JSON シンタックスハイライト、cURL コピー、単体/一括リプレイ、5 言語対応（`English`、`Español`、`简体中文`、`繁體中文`、`日本語`）。
+- **ワンクリック再送と内蔵 Web Inspect UI:** 外部依存ゼロのシングルページ UI を `tunbay-edge` が `http://127.0.0.1:9480/` で配信。ちらつきのない差分更新、JSON シンタックスハイライト、cURL コピー、単体/一括リプレイ、5 言語対応（`English`、`Español`、`简体中文`、`繁體中文`、`日本語`）。
 - **純粋な TLS/TCP トンネル:** UDP/QUIC を使用しないため、制限の厳しい企業ファイアウォール環境でも安定動作します。
-- **内蔵 MCP Server（`pierlink mcp`、`stdio`）:** AI アシスタント（Cursor、Claude Desktop など）から JSON-RPC 2.0 経由でセッション確認、Webhook 詳細取得、安全な `curl` 生成、単体/一括リプレイを実行可能。`Authorization`、`Cookie`、`Stripe-Signature`、`X-API-Key` などの機密ヘッダーはデフォルトで `[REDACTED]` にマスクされ、ログは `stderr` に分離出力されます（`--read-only` モード対応）。
+- **内蔵 MCP Server（`tunbay mcp`、`stdio`）:** AI アシスタント（Cursor、Claude Desktop など）から JSON-RPC 2.0 経由でセッション確認、Webhook 詳細取得、安全な `curl` 生成、単体/一括リプレイを実行可能。`Authorization`、`Cookie`、`Stripe-Signature`、`X-API-Key` などの機密ヘッダーはデフォルトで `[REDACTED]` にマスクされ、ログは `stderr` に分離出力されます（`--read-only` モード対応）。
 
 ---
 
@@ -61,10 +61,10 @@ brew install mkcert && mkcert -install
 python3 scripts/mock_receiver.py
 
 # ターミナル 2：エッジリレー（HTTPS 入口 :8443 / TLS トンネル :9443 / 管理・Inspect UI :9480）
-cargo run --bin pierlink-edge
+cargo run --bin tunbay-edge
 
 # ターミナル 3：TLS 経由で接続する CLI クライアント
-cargo run --bin pierlink -- connect \
+cargo run --bin tunbay -- connect \
   --relay 127.0.0.1:9443 \
   --server-name relay.localtest.me \
   --subdomain demo \
@@ -81,9 +81,9 @@ curl --cacert certs/rootCA.pem \
   -H "Content-Type: application/json" \
   --data @examples/stripe-webhook.json
 
-cargo run --bin pierlink -- status
-cargo run --bin pierlink -- events --subdomain demo
-cargo run --bin pierlink -- replay <EVENT_ID>
+cargo run --bin tunbay -- status
+cargo run --bin tunbay -- events --subdomain demo
+cargo run --bin tunbay -- replay <EVENT_ID>
 ```
 
 ブラウザで **`http://127.0.0.1:9480/`** を開くと Web Inspect & Replay UI が利用できます。
@@ -106,14 +106,14 @@ docker compose up -d --build
 > `Dockerfile` はデフォルトで中国本土向け USTC ミラーを使用します。公式ソースを使う場合は次のように上書きしてください：
 > `docker build --build-arg DEBIAN_MIRROR= --build-arg CARGO_MIRROR_INDEX= .`
 
-### 4. 内蔵 MCP Server モード（`pierlink mcp`）
+### 4. 内蔵 MCP Server モード（`tunbay mcp`）
 
-`stdio` JSON-RPC 2.0 経由でローカルの Pierlink を AI アシスタントに接続できます（ログは `stderr` に出力し、`stdout` はプロトコル専用に保たれます）：
+`stdio` JSON-RPC 2.0 経由でローカルの Tunbay を AI アシスタントに接続できます（ログは `stderr` に出力し、`stdout` はプロトコル専用に保たれます）：
 
 ```bash
-cargo build -p pierlink-cli
+cargo build -p tunbay
 # 機密ヘッダーはデフォルトでマスクされます。再送を禁止する場合は --read-only を付けてください
-./target/debug/pierlink mcp --admin-url http://127.0.0.1:9480 --read-only
+./target/debug/tunbay mcp --admin-url http://127.0.0.1:9480 --read-only
 ```
 
 MCP クライアント設定例（Cursor / Claude Desktop など）：
@@ -121,8 +121,8 @@ MCP クライアント設定例（Cursor / Claude Desktop など）：
 ```json
 {
   "mcpServers": {
-    "pierlink": {
-      "command": "/path/to/pierlink/target/debug/pierlink",
+    "tunbay": {
+      "command": "/path/to/tunbay/target/debug/tunbay",
       "args": ["mcp", "--admin-url", "http://127.0.0.1:9480"]
     }
   }
@@ -130,7 +130,7 @@ MCP クライアント設定例（Cursor / Claude Desktop など）：
 ```
 
 - **Tools:** `list_sessions`、`list_events`、`get_event`、`build_curl`、および `replay_event` / `replay_pending`（`--read-only` 時は無効）
-- **Resources:** `pierlink://sessions`、`pierlink://events/{event_id}`
+- **Resources:** `tunbay://sessions`、`tunbay://events/{event_id}`
 - **オプション:** `--admin-url`、`--admin-token`、`--subdomain`、`--read-only`、`--no-redact`（デフォルトのマスクを解除）、`--max-body-chars`（デフォルト `16384`）
 
 ### 5. デモ GIF / MP4 の再録画
@@ -161,4 +161,4 @@ MCP クライアント設定例（Cursor / Claude Desktop など）：
 
 現在は [MIT License](LICENSE) の下で公開されています（`Cargo.toml` と同一）。
 
-> **備考:** 一般公開前に Open-Core 方針に合わせてライセンスを変更できます（例：`pierlink-proto`・`pierlink-cli` は `MIT` / `Apache-2.0`、`pierlink-edge` は `AGPLv3`）。
+> **備考:** 一般公開前に Open-Core 方針に合わせてライセンスを変更できます（例：`tunbay-proto`・`tunbay` は `MIT` / `Apache-2.0`、`tunbay-edge` は `AGPLv3`）。

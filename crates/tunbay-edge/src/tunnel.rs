@@ -3,7 +3,7 @@ use crate::registry::{AckOutcome, ActiveSession, SessionRegistry};
 use crate::store::EventStore;
 use anyhow::Result;
 use chrono::Utc;
-use pierlink_proto::{read_frame, validate_subdomain, write_frame, ClientFrame, ServerFrame, PROTOCOL_VERSION};
+use tunbay_proto::{read_frame, validate_subdomain, write_frame, ClientFrame, ServerFrame, PROTOCOL_VERSION};
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;

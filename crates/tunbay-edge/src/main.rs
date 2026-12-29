@@ -36,7 +36,7 @@ pub fn new_uuid_v4() -> String {
 #[tokio::main]
 async fn main() -> Result<()> {
     let filter = EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| EnvFilter::new("info,pierlink_edge=debug"));
+        .unwrap_or_else(|_| EnvFilter::new("info,tunbay_edge=debug"));
     tracing_subscriber::fmt().with_env_filter(filter).init();
 
     let cfg = Arc::new(EdgeConfig::from_args_and_env()?);
@@ -57,7 +57,7 @@ async fn main() -> Result<()> {
         db_path = %cfg.db_path.display(),
         max_body_bytes = cfg.max_body_bytes,
         retention_secs = cfg.retention_secs,
-        "pierlink-edge starting"
+        "tunbay-edge starting"
     );
 
     // Background expired event retention cleaner
@@ -96,7 +96,7 @@ async fn main() -> Result<()> {
         res = ingress_fut => res?,
         res = admin_fut => res?,
         _ = tokio::signal::ctrl_c() => {
-            info!("shutdown signal received, exiting pierlink-edge");
+            info!("shutdown signal received, exiting tunbay-edge");
         }
     }
 

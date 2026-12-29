@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Minimal zero-dependency local webhook receiver for testing Pierlink."""
+"""Minimal zero-dependency local webhook receiver for testing Tunbay."""
 
 import json
 import os
@@ -22,10 +22,10 @@ class Handler(BaseHTTPRequestHandler):
             "received_at": int(time.time() * 1000),
             "method": self.command,
             "path": self.path,
-            "event_id": self.headers.get("X-Pierlink-Event-Id"),
-            "seq": self.headers.get("X-Pierlink-Seq"),
-            "replay": self.headers.get("X-Pierlink-Replay"),
-            "attempt": self.headers.get("X-Pierlink-Attempt"),
+            "event_id": self.headers.get("X-Tunbay-Event-Id"),
+            "seq": self.headers.get("X-Tunbay-Seq"),
+            "replay": self.headers.get("X-Tunbay-Replay"),
+            "attempt": self.headers.get("X-Tunbay-Attempt"),
             "content_type": self.headers.get("Content-Type"),
             "body_preview": body.decode("utf-8", errors="replace")[:500],
             "body_len": len(body),

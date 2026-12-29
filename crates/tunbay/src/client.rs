@@ -2,7 +2,7 @@ use crate::config::ConnectConfig;
 use crate::forward::{forward_webhook, new_http_client, HttpClient};
 use crate::tls::{build_tls_connector, parse_server_name};
 use anyhow::{bail, Context, Result};
-use pierlink_proto::{read_frame, write_frame, ClientFrame, ServerFrame, PROTOCOL_VERSION};
+use tunbay_proto::{read_frame, write_frame, ClientFrame, ServerFrame, PROTOCOL_VERSION};
 use rand::Rng;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
@@ -140,7 +140,7 @@ where
             pending_count,
         } => {
             println!(
-                "pierlink connected | subdomain={subdomain} | url={public_url} | session={session_id} | pending={pending_count}{}",
+                "tunbay connected | subdomain={subdomain} | url={public_url} | session={session_id} | pending={pending_count}{}",
                 replaced_session_id
                     .as_deref()
                     .map(|old| format!(" | replaced_zombie={old}"))

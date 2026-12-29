@@ -1,4 +1,4 @@
-# Multi-stage build for pierlink-edge and pierlink-cli
+# Multi-stage build for tunbay-edge and tunbay
 #
 # Defaults use USTC mirrors for fast builds in mainland China.
 # To build with official upstream sources (e.g. overseas VPS/CI):
@@ -37,17 +37,17 @@ WORKDIR /app
 
 # 1. Dependency-only layer: cached unless Cargo.toml / Cargo.lock changes
 COPY Cargo.toml Cargo.lock ./
-COPY crates/pierlink-proto/Cargo.toml crates/pierlink-proto/Cargo.toml
-COPY crates/pierlink-edge/Cargo.toml crates/pierlink-edge/Cargo.toml
-COPY crates/pierlink-cli/Cargo.toml crates/pierlink-cli/Cargo.toml
+COPY crates/tunbay-proto/Cargo.toml crates/tunbay-proto/Cargo.toml
+COPY crates/tunbay-edge/Cargo.toml crates/tunbay-edge/Cargo.toml
+COPY crates/tunbay/Cargo.toml crates/tunbay/Cargo.toml
 
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \
     --mount=type=cache,target=/app/target \
-    mkdir -p crates/pierlink-proto/src crates/pierlink-edge/src crates/pierlink-cli/src \
-    && echo "" > crates/pierlink-proto/src/lib.rs \
-    && echo "fn main() {}" > crates/pierlink-edge/src/main.rs \
-    && echo "fn main() {}" > crates/pierlink-cli/src/main.rs \
+    mkdir -p crates/tunbay-proto/src crates/tunbay-edge/src crates/tunbay/src \
+    && echo "" > crates/tunbay-proto/src/lib.rs \
+    && echo "fn main() {}" > crates/tunbay-edge/src/main.rs \
+    && echo "fn main() {}" > crates/tunbay/src/main.rs \
     && cargo build --release --workspace --locked \
     && rm -rf crates/*/src
 
@@ -57,10 +57,10 @@ COPY crates ./crates
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \
     --mount=type=cache,target=/app/target \
-    touch crates/pierlink-proto/src/lib.rs crates/pierlink-edge/src/main.rs crates/pierlink-cli/src/main.rs \
+    touch crates/tunbay-proto/src/lib.rs crates/tunbay-edge/src/main.rs crates/tunbay/src/main.rs \
     && cargo build --release --workspace --locked \
     && mkdir -p /out \
-    && cp target/release/pierlink-edge target/release/pierlink /out/
+    && cp target/release/tunbay-edge target/release/tunbay /out/
 
 FROM debian:bookworm-slim AS runtime
 
@@ -80,7 +80,7 @@ RUN if [ -n "$DEBIAN_MIRROR" ]; then \
         curl \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=builder /out/pierlink-edge /usr/local/bin/pierlink-edge
-COPY --from=builder /out/pierlink /usr/local/bin/pierlink
+COPY --from=builder /out/tunbay-edge /usr/local/bin/tunbay-edge
+COPY --from=builder /out/tunbay /usr/local/bin/tunbay
 
-ENTRYPOINT ["pierlink-edge"]
+ENTRYPOINT ["tunbay-edge"]

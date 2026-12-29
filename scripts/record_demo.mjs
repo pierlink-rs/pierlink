@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Reproducible real-execution demo recorder for Pierlink v0.1.
+ * Reproducible real-execution demo recorder for Tunbay v0.1.
  *
- * Launches real `pierlink-edge`, real `pierlink` CLI, and a real mock webhook
+ * Launches real `tunbay-edge`, real `tunbay` CLI, and a real mock webhook
  * receiver (first returning 500 to simulate a bug, then 200 after fix), drives
  * the live embedded Web Inspect UI inside headless Google Chrome via CDP
  * (zero npm dependencies — uses Node.js 24 built-in WebSocket), captures crisp
@@ -42,8 +42,8 @@ const CHROME_BIN =
   process.env.CHROME_BIN ||
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
-const EDGE_BIN = process.env.EDGE_BIN || pickBinary("pierlink-edge");
-const CLI_BIN = process.env.CLI_BIN || pickBinary("pierlink");
+const EDGE_BIN = process.env.EDGE_BIN || pickBinary("tunbay-edge");
+const CLI_BIN = process.env.CLI_BIN || pickBinary("tunbay");
 
 const FAKE_STRIPE_PAYLOAD = JSON.stringify({
   id: "evt_demo_pay_001",
@@ -448,7 +448,7 @@ function buildStageHtml() {
   <header class="caption-bar">
     <div class="brand">
       <div class="logo">P</div>
-      <span>Pierlink</span>
+      <span>Tunbay</span>
     </div>
     <div class="caption-center">
       <span id="stepTag" class="step-tag">1/5</span>
@@ -467,7 +467,7 @@ function buildStageHtml() {
     <section class="win">
       <div class="win-bar">
         <div class="dots"><i class="r"></i><i class="y"></i><i class="g"></i></div>
-        <div class="win-title">pierlink-cli — ~/pierlink</div>
+        <div class="win-title">tunbay — ~/tunbay</div>
       </div>
       <div id="term" class="term-body"></div>
     </section>
@@ -690,7 +690,7 @@ function formatCliLine(raw) {
     .replace(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z\s+\w+\s+[\w:]+:\s*/, "")
     .trim();
   if (!clean) return null;
-  if (clean.startsWith("pierlink connected")) {
+  if (clean.startsWith("tunbay connected")) {
     const safe = escapeHtml(clean)
       .replace(
         /url=(https:\/\/[^\s|]+)/,
@@ -750,7 +750,7 @@ async function main() {
     throw new Error("TLS certs missing in ./certs — run ./scripts/setup-certs.sh first.");
   }
 
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "pierlink-demo-"));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "tunbay-demo-"));
   const framesDir = path.join(tmpDir, "frames");
   const chromeProfile = path.join(tmpDir, "chrome");
   fs.mkdirSync(framesDir, { recursive: true });
@@ -791,7 +791,7 @@ async function main() {
   });
   await new Promise((r) => receiverServer.listen(RECEIVER_PORT, "127.0.0.1", r));
 
-  // 2. Same-origin stage HTML server proxying /inspect and /api/* to real pierlink-edge
+  // 2. Same-origin stage HTML server proxying /inspect and /api/* to real tunbay-edge
   const stageHtml = buildStageHtml();
   stageServer = http.createServer((req, res) => {
     const reqUrl = req.url || "/";
@@ -821,7 +821,7 @@ async function main() {
   });
   await new Promise((r) => stageServer.listen(STAGE_PORT, "127.0.0.1", r));
 
-  // 3. Real pierlink-edge server with fresh temp SQLite DB
+  // 3. Real tunbay-edge server with fresh temp SQLite DB
   const edge = spawn(
     EDGE_BIN,
     [
@@ -929,11 +929,11 @@ async function main() {
   }
 
   async function typeCmd(cmd, charsPerFrame = 4) {
-    await cdp.eval(`window.__demo.addLine('<span class="p">~/pierlink $</span> ')`);
+    await cdp.eval(`window.__demo.addLine('<span class="p">~/tunbay $</span> ')`);
     for (let i = charsPerFrame; i <= cmd.length + charsPerFrame; i += charsPerFrame) {
       const part = escapeHtml(cmd.slice(0, Math.min(i, cmd.length)));
       await cdp.eval(
-        `window.__demo.setLastLine('<span class="p">~/pierlink $</span> <span class="cmd">${part}</span>')`
+        `window.__demo.setLastLine('<span class="p">~/tunbay $</span> <span class="cmd">${part}</span>')`
       );
       await snap(1);
     }
@@ -988,7 +988,7 @@ async function main() {
   await cdp.eval(`window.__demo.setStep(1, "1/5", "Stable HTTPS Subdomain · Zero Config")`);
   await snap(5); // clean intro
 
-  const startCmd = `pierlink connect --subdomain ${SUBDOMAIN} --target :3000`;
+  const startCmd = `tunbay connect --subdomain ${SUBDOMAIN} --target :3000`;
   await typeCmd(startCmd, 5);
 
   const cli1 = startCli();
@@ -1016,7 +1016,7 @@ async function main() {
   await sleep(300);
   await flushQueue(cli1);
   await cdp.eval(
-    `window.__demo.addLine('<span class="dim">← HTTP</span> <span class="err">${liveResp.status}</span> <span class="dim">x-pierlink-seq: 1 · passthrough</span>')`
+    `window.__demo.addLine('<span class="dim">← HTTP</span> <span class="err">${liveResp.status}</span> <span class="dim">x-tunbay-seq: 1 · passthrough</span>')`
   );
   await cdp.eval(`window.__demo.refreshIframe()`);
   await sleep(600);
@@ -1098,7 +1098,7 @@ async function main() {
   // SHOT 5: Real built-in stdio MCP Server (redacted headers + AI replay)
   // =========================================================================
   await cdp.eval(`window.__demo.setStep(5, "5/5", "Built-in MCP Server · Redacted by Default")`);
-  const mcpCmd = `pierlink mcp --admin-url http://127.0.0.1:9480`;
+  const mcpCmd = `tunbay mcp --admin-url http://127.0.0.1:9480`;
   await typeCmd(mcpCmd, 6);
 
   const mcpRes = await runMcpDemo(`http://127.0.0.1:${ADMIN_PORT}`);
@@ -1156,7 +1156,7 @@ async function main() {
     </div>
     <div class="mcp-card">
       <div class="mcp-label"><span>Cursor / Claude Desktop config</span><span>mcpServers</span></div>
-      <pre class="mcp-pre">{ <span class="hl-key">"pierlink"</span>: { <span class="hl-key">"command"</span>: <span class="hl-str">"pierlink"</span>, <span class="hl-key">"args"</span>: [<span class="hl-str">"mcp"</span>, <span class="hl-str">"--admin-url"</span>, <span class="hl-str">"http://127.0.0.1:9480"</span>] } }</pre>
+      <pre class="mcp-pre">{ <span class="hl-key">"tunbay"</span>: { <span class="hl-key">"command"</span>: <span class="hl-str">"tunbay"</span>, <span class="hl-key">"args"</span>: [<span class="hl-str">"mcp"</span>, <span class="hl-str">"--admin-url"</span>, <span class="hl-str">"http://127.0.0.1:9480"</span>] } }</pre>
     </div>
   `;
 

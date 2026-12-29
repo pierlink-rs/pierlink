@@ -20,11 +20,11 @@ restore_normal_stack() {
 trap restore_normal_stack EXIT
 
 echo "=== [0] Starting chaos stack with Toxiproxy (heartbeat=2s, timeout=6s, live_ack=2.5s) ==="
-PIERLINK_HEARTBEAT_INTERVAL_SECS=2 \
-PIERLINK_HEARTBEAT_TIMEOUT_SECS=6 \
-PIERLINK_LIVE_ACK_TIMEOUT_MS=2500 \
-PIERLINK_CLI_RELAY="toxiproxy:19443" \
-PIERLINK_CLI_HEARTBEAT_SECS=2 \
+TUNBAY_HEARTBEAT_INTERVAL_SECS=2 \
+TUNBAY_HEARTBEAT_TIMEOUT_SECS=6 \
+TUNBAY_LIVE_ACK_TIMEOUT_MS=2500 \
+TUNBAY_CLI_RELAY="toxiproxy:19443" \
+TUNBAY_CLI_HEARTBEAT_SECS=2 \
 docker compose --profile chaos up -d edge receiver toxiproxy
 
 # Configure Toxiproxy tunnel proxy: 0.0.0.0:19443 -> edge:9443 before starting CLI
@@ -55,12 +55,12 @@ else:
     raise RuntimeError("Toxiproxy API 127.0.0.1:8474 not reachable")
 
 try:
-    req("DELETE", "/proxies/pierlink_tunnel")
+    req("DELETE", "/proxies/tunbay_tunnel")
 except Exception:
     pass
 
 proxy = req("POST", "/proxies", {
-    "name": "pierlink_tunnel",
+    "name": "tunbay_tunnel",
     "listen": "0.0.0.0:19443",
     "upstream": "edge:9443",
     "enabled": True,
@@ -69,11 +69,11 @@ print(f"[toxiproxy] configured proxy: {proxy['listen']} -> {proxy['upstream']}")
 PYEOF
 
 # Now start/recreate CLI routed through toxiproxy:19443
-PIERLINK_HEARTBEAT_INTERVAL_SECS=2 \
-PIERLINK_HEARTBEAT_TIMEOUT_SECS=6 \
-PIERLINK_LIVE_ACK_TIMEOUT_MS=2500 \
-PIERLINK_CLI_RELAY="toxiproxy:19443" \
-PIERLINK_CLI_HEARTBEAT_SECS=2 \
+TUNBAY_HEARTBEAT_INTERVAL_SECS=2 \
+TUNBAY_HEARTBEAT_TIMEOUT_SECS=6 \
+TUNBAY_LIVE_ACK_TIMEOUT_MS=2500 \
+TUNBAY_CLI_RELAY="toxiproxy:19443" \
+TUNBAY_CLI_HEARTBEAT_SECS=2 \
 docker compose --profile chaos up -d --force-recreate cli
 
 # Run the 4-stage chaos & concurrency verification suite
@@ -116,10 +116,10 @@ def http_json(method, url, data=None, headers=None, timeout=12):
 
 
 def clear_toxics():
-    _, _, proxy = http_json("GET", f"{TOXI_URL}/proxies/pierlink_tunnel")
+    _, _, proxy = http_json("GET", f"{TOXI_URL}/proxies/tunbay_tunnel")
     for tox in proxy.get("toxics", []):
         req = urllib.request.Request(
-            f"{TOXI_URL}/proxies/pierlink_tunnel/toxics/{tox['name']}",
+            f"{TOXI_URL}/proxies/tunbay_tunnel/toxics/{tox['name']}",
             method="DELETE",
         )
         urllib.request.urlopen(req, timeout=5).read()
@@ -128,7 +128,7 @@ def clear_toxics():
 def add_toxic(name, kind, stream, toxicity=1.0, attributes=None):
     return http_json(
         "POST",
-        f"{TOXI_URL}/proxies/pierlink_tunnel/toxics",
+        f"{TOXI_URL}/proxies/tunbay_tunnel/toxics",
         {
             "name": name,
             "type": kind,
@@ -192,9 +192,9 @@ def send_webhook(nonce, extra_kb=4):
                 "nonce": nonce,
                 "code": resp.status,
                 "ms": dt_ms,
-                "event_id": hdrs.get("x-pierlink-event-id"),
-                "seq": int(hdrs.get("x-pierlink-seq", "0")),
-                "pl_status": hdrs.get("x-pierlink-status"),
+                "event_id": hdrs.get("x-tunbay-event-id"),
+                "seq": int(hdrs.get("x-tunbay-seq", "0")),
+                "pl_status": hdrs.get("x-tunbay-status"),
                 "body": raw,
             }
     except urllib.error.HTTPError as e:

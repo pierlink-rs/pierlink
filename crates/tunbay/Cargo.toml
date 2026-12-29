@@ -1,15 +1,19 @@
 [package]
-name = "pierlink-cli"
+name = "tunbay"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+description = "CLI client and stdio MCP server for Tunbay webhook debugger & tunnel"
+repository.workspace = true
+homepage.workspace = true
+readme = "../../README.md"
 
 [[bin]]
-name = "pierlink"
+name = "tunbay"
 path = "src/main.rs"
 
 [dependencies]
-pierlink-proto.workspace = true
+tunbay-proto.workspace = true
 anyhow.workspace = true
 base64.workspace = true
 bytes.workspace = true

@@ -1,5 +1,5 @@
 {
-  "id": "evt_1PierlinkDemoStripe001",
+  "id": "evt_1TunbayDemoStripe001",
   "object": "event",
   "api_version": "2024-06-20",
   "created": 1735041600,
@@ -7,15 +7,15 @@
   "livemode": false,
   "data": {
     "object": {
-      "id": "pi_3PierlinkDemo001",
+      "id": "pi_3TunbayDemo001",
       "object": "payment_intent",
       "amount": 2900,
       "currency": "usd",
       "status": "succeeded",
-      "description": "Pierlink Pro monthly (local mock)",
+      "description": "Tunbay Pro monthly (local mock)",
       "metadata": {
         "order_id": "ord_local_001",
-        "source": "pierlink-localtest"
+        "source": "tunbay-localtest"
       }
     }
   }

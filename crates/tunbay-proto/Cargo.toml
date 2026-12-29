@@ -1,8 +1,12 @@
 [package]
-name = "pierlink-proto"
+name = "tunbay-proto"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+description = "Shared wire protocol frames, validation helpers, and API DTOs for Tunbay"
+repository.workspace = true
+homepage.workspace = true
+readme = "../../README.md"
 
 [dependencies]
 base64.workspace = true

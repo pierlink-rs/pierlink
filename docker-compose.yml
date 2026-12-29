@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: pierlink-edge
+    container_name: tunbay-edge
     command:
       - --ingress-addr
       - 0.0.0.0:8443
@@ -18,21 +18,21 @@ services:
       - --public-port
       - "8443"
       - --db-path
-      - /data/pierlink.db
+      - /data/tunbay.db
       - --tls-cert
       - /certs/localtest.me.pem
       - --tls-key
       - /certs/localtest.me-key.pem
       - --heartbeat-interval-secs
-      - "${PIERLINK_HEARTBEAT_INTERVAL_SECS:-5}"
+      - "${TUNBAY_HEARTBEAT_INTERVAL_SECS:-5}"
       - --heartbeat-timeout-secs
-      - "${PIERLINK_HEARTBEAT_TIMEOUT_SECS:-15}"
+      - "${TUNBAY_HEARTBEAT_TIMEOUT_SECS:-15}"
       - --live-ack-timeout-ms
-      - "${PIERLINK_LIVE_ACK_TIMEOUT_MS:-5000}"
+      - "${TUNBAY_LIVE_ACK_TIMEOUT_MS:-5000}"
     ports:
       - "8443:8443" # Public webhook HTTPS ingress (*.localtest.me)
       - "9443:9443" # TLS/TCP tunnel control plane
-      - "${PIERLINK_ADMIN_PORT:-9480}:9480" # Local inspect & replay admin API
+      - "${TUNBAY_ADMIN_PORT:-9480}:9480" # Local inspect & replay admin API
     volumes:
       - ./certs:/certs:ro
       - edge-data:/data
@@ -45,7 +45,7 @@ services:
 
   receiver:
     image: python:3.12-slim
-    container_name: pierlink-receiver
+    container_name: tunbay-receiver
     command: ["python3", "/app/mock_receiver.py"]
     environment:
       PORT: "3000"
@@ -59,12 +59,12 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: pierlink-cli
-    entrypoint: ["pierlink"]
+    container_name: tunbay
+    entrypoint: ["tunbay"]
     command:
       - connect
       - --relay
-      - "${PIERLINK_CLI_RELAY:-edge:9443}"
+      - "${TUNBAY_CLI_RELAY:-edge:9443}"
       - --server-name
       - relay.localtest.me
       - --subdomain
@@ -76,7 +76,7 @@ services:
       - --ca-cert
       - /certs/rootCA.pem
       - --heartbeat-secs
-      - "${PIERLINK_CLI_HEARTBEAT_SECS:-5}"
+      - "${TUNBAY_CLI_HEARTBEAT_SECS:-5}"
       - --reconnect-min-ms
       - "500"
       - --reconnect-max-ms
@@ -94,7 +94,7 @@ services:
   # Use toxiproxy CLI to inject latency / reset_peer / bandwidth limits on edge:9443.
   toxiproxy:
     image: ghcr.io/shopify/toxiproxy:2.9.0
-    container_name: pierlink-toxiproxy
+    container_name: tunbay-toxiproxy
     profiles: ["chaos"]
     ports:
       - "8474:8474" # Toxiproxy HTTP API

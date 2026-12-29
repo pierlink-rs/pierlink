@@ -1,7 +1,7 @@
 use anyhow::{bail, Context, Result};
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
-use pierlink_proto::{EventDetailDto, EventStatus, EventSummaryDto, HeaderPair};
+use tunbay_proto::{EventDetailDto, EventStatus, EventSummaryDto, HeaderPair};
 use sha2::{Digest, Sha256};
 use std::ffi::{CStr, CString};
 use std::os::raw::{c_char, c_int, c_void};

@@ -61,7 +61,7 @@ EOF
   openssl req -x509 -new -nodes \
     -key "$CERT_DIR/rootCA-key.pem" \
     -sha256 -days 365 \
-    -subj "/CN=Pierlink Local Dev CA" \
+    -subj "/CN=Tunbay Local Dev CA" \
     -addext "basicConstraints=critical,CA:TRUE" \
     -addext "keyUsage=critical,keyCertSign,cRLSign" \
     -out "$CERT_DIR/rootCA.pem" 2>/dev/null
@@ -94,7 +94,7 @@ elif command -v mkcert >/dev/null 2>&1; then
   generate_with_mkcert
 else
   echo "[certs] mkcert not found. Install it with: brew install mkcert && mkcert -install"
-  echo "[certs] Falling back to OpenSSL local CA (use --cacert certs/rootCA.pem with curl / pierlink)..."
+  echo "[certs] Falling back to OpenSSL local CA (use --cacert certs/rootCA.pem with curl / tunbay)..."
   generate_with_openssl
 fi
 

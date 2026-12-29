@@ -8,14 +8,14 @@ use anyhow::Result;
 use config::{parse_args, Command};
 use forward::{admin_request, new_http_client};
 use http::Method;
-use pierlink_proto::{EventSummaryDto, ReplayResponse, SessionSummaryDto};
+use tunbay_proto::{EventSummaryDto, ReplayResponse, SessionSummaryDto};
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
 async fn main() -> Result<()> {
     let cmd = parse_args()?;
     let filter = EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| EnvFilter::new("info,pierlink_cli=info"));
+        .unwrap_or_else(|_| EnvFilter::new("info,tunbay=info"));
 
     if matches!(cmd, Command::Mcp(_)) {
         // stdio MCP reserves stdout exclusively for JSON-RPC messages.

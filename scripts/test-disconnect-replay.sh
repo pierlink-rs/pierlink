@@ -25,8 +25,8 @@ BODY1="$(curl -sS -D "$HDR_FILE" --cacert "$CA_CERT" \
   -H "Stripe-Signature: t=1700000000,v1=localtest" \
   --data @"${ROOT}/examples/stripe-webhook.json")"
 echo "$BODY1"
-EVENT_ID_1="$(grep -i '^x-pierlink-event-id:' "$HDR_FILE" | awk '{print $2}' | tr -d '\r')"
-grep -i '^x-pierlink-' "$HDR_FILE" || true
+EVENT_ID_1="$(grep -i '^x-tunbay-event-id:' "$HDR_FILE" | awk '{print $2}' | tr -d '\r')"
+grep -i '^x-tunbay-' "$HDR_FILE" || true
 rm -f "$HDR_FILE"
 
 echo "=== 2b. Verify live response passthrough (Alipay text/plain 'success') ==="

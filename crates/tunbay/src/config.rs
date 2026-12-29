@@ -1,5 +1,5 @@
 use anyhow::{bail, Context, Result};
-use pierlink_proto::DEFAULT_HEARTBEAT_INTERVAL_SECS;
+use tunbay_proto::DEFAULT_HEARTBEAT_INTERVAL_SECS;
 use std::env;
 use std::path::PathBuf;
 
@@ -81,15 +81,15 @@ pub fn parse_args() -> Result<Command> {
 
 fn parse_connect(args: &mut impl Iterator<Item = String>) -> Result<Command> {
     let mut cfg = ConnectConfig {
-        relay: env_or("PIERLINK_RELAY", "127.0.0.1:9443"),
-        subdomain: env::var("PIERLINK_SUBDOMAIN").unwrap_or_default(),
-        token: env_or("PIERLINK_TOKEN", "dev-token"),
-        target: env_or("PIERLINK_TARGET", "http://127.0.0.1:3000"),
-        ca_cert: env::var("PIERLINK_CA_CERT").ok().map(PathBuf::from),
-        server_name: env::var("PIERLINK_SERVER_NAME").ok().filter(|s| !s.is_empty()),
-        insecure_skip_verify: env_bool("PIERLINK_INSECURE_SKIP_VERIFY"),
-        no_tls: env_bool("PIERLINK_NO_TLS"),
-        heartbeat_secs: env::var("PIERLINK_HEARTBEAT_SECS")
+        relay: env_or("TUNBAY_RELAY", "127.0.0.1:9443"),
+        subdomain: env::var("TUNBAY_SUBDOMAIN").unwrap_or_default(),
+        token: env_or("TUNBAY_TOKEN", "dev-token"),
+        target: env_or("TUNBAY_TARGET", "http://127.0.0.1:3000"),
+        ca_cert: env::var("TUNBAY_CA_CERT").ok().map(PathBuf::from),
+        server_name: env::var("TUNBAY_SERVER_NAME").ok().filter(|s| !s.is_empty()),
+        insecure_skip_verify: env_bool("TUNBAY_INSECURE_SKIP_VERIFY"),
+        no_tls: env_bool("TUNBAY_NO_TLS"),
+        heartbeat_secs: env::var("TUNBAY_HEARTBEAT_SECS")
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(DEFAULT_HEARTBEAT_INTERVAL_SECS),
@@ -139,7 +139,7 @@ fn parse_connect(args: &mut impl Iterator<Item = String>) -> Result<Command> {
     }
 
     if cfg.subdomain.trim().is_empty() {
-        bail!("--subdomain is required (or set PIERLINK_SUBDOMAIN)");
+        bail!("--subdomain is required (or set TUNBAY_SUBDOMAIN)");
     }
     Ok(Command::Connect(cfg))
 }
@@ -187,7 +187,7 @@ fn parse_replay(args: &mut impl Iterator<Item = String>) -> Result<Command> {
         }
     }
     let Some(event_id) = event_id else {
-        bail!("usage: pierlink replay <event_id> [--admin-url <url>]");
+        bail!("usage: tunbay replay <event_id> [--admin-url <url>]");
     };
     Ok(Command::Replay(ReplayConfig { admin, event_id }))
 }
@@ -211,10 +211,10 @@ fn parse_status(args: &mut impl Iterator<Item = String>) -> Result<Command> {
 fn parse_mcp(args: &mut impl Iterator<Item = String>) -> Result<Command> {
     let mut cfg = McpConfig {
         admin: default_admin(),
-        subdomain: env::var("PIERLINK_SUBDOMAIN")
+        subdomain: env::var("TUNBAY_SUBDOMAIN")
             .ok()
             .filter(|s| !s.trim().is_empty()),
-        read_only: env_bool("PIERLINK_MCP_READ_ONLY"),
+        read_only: env_bool("TUNBAY_MCP_READ_ONLY"),
         redact_headers: true,
         max_body_chars: 16_384,
     };
@@ -242,8 +242,8 @@ fn parse_mcp(args: &mut impl Iterator<Item = String>) -> Result<Command> {
 
 fn default_admin() -> AdminBaseConfig {
     AdminBaseConfig {
-        admin_url: env_or("PIERLINK_ADMIN_URL", "http://127.0.0.1:9480"),
-        admin_token: env::var("PIERLINK_ADMIN_TOKEN").ok().filter(|s| !s.is_empty()),
+        admin_url: env_or("TUNBAY_ADMIN_URL", "http://127.0.0.1:9480"),
+        admin_token: env::var("TUNBAY_ADMIN_TOKEN").ok().filter(|s| !s.is_empty()),
     }
 }
 
@@ -264,14 +264,14 @@ fn next_val(args: &mut impl Iterator<Item = String>, flag: &str) -> Result<Strin
 
 fn print_help() {
     println!(
-        "pierlink — Pierlink v0.1 Webhook Tunnel CLI
+        "tunbay — Tunbay v0.1 Webhook Tunnel CLI
 
 USAGE:
-  pierlink connect --subdomain <name> [OPTIONS]
-  pierlink events [--subdomain <name>] [--status all|pending|delivered|failed] [--limit 20]
-  pierlink replay <event_id> [--admin-url <url>]
-  pierlink status [--admin-url <url>]
-  pierlink mcp [--admin-url <url>] [--subdomain <name>] [--read-only] [--no-redact]
+  tunbay connect --subdomain <name> [OPTIONS]
+  tunbay events [--subdomain <name>] [--status all|pending|delivered|failed] [--limit 20]
+  tunbay replay <event_id> [--admin-url <url>]
+  tunbay status [--admin-url <url>]
+  tunbay mcp [--admin-url <url>] [--subdomain <name>] [--read-only] [--no-redact]
 
 CONNECT OPTIONS:
   --relay <host:port>              Edge tunnel address [default: 127.0.0.1:9443]

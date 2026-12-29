@@ -7,7 +7,7 @@ use http_body_util::{BodyExt, Full};
 use hyper_util::client::legacy::connect::HttpConnector;
 use hyper_util::client::legacy::Client;
 use hyper_util::rt::TokioExecutor;
-use pierlink_proto::{is_hop_by_hop_header, HeaderPair, DEFAULT_MAX_BODY_BYTES};
+use tunbay_proto::{is_hop_by_hop_header, HeaderPair, DEFAULT_MAX_BODY_BYTES};
 use std::time::{Duration, Instant};
 use tokio::time::timeout;
 
@@ -107,10 +107,10 @@ pub async fn forward_webhook(
     }
 
     builder = builder
-        .header("x-pierlink-event-id", event_id)
-        .header("x-pierlink-seq", seq.to_string())
-        .header("x-pierlink-replay", if replay { "true" } else { "false" })
-        .header("x-pierlink-attempt", attempt.to_string());
+        .header("x-tunbay-event-id", event_id)
+        .header("x-tunbay-seq", seq.to_string())
+        .header("x-tunbay-replay", if replay { "true" } else { "false" })
+        .header("x-tunbay-attempt", attempt.to_string());
 
     let req = match builder.body(Full::new(Bytes::from(body_bytes))) {
         Ok(r) => r,
@@ -146,7 +146,7 @@ pub async fn forward_webhook(
                 .filter_map(|(k, v)| {
                     let name = k.as_str();
                     if is_hop_by_hop_header(name)
-                        || name.to_ascii_lowercase().starts_with("x-pierlink-")
+                        || name.to_ascii_lowercase().starts_with("x-tunbay-")
                     {
                         return None;
                     }

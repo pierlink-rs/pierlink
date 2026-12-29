@@ -1,5 +1,5 @@
 use anyhow::{bail, Context, Result};
-use pierlink_proto::{
+use tunbay_proto::{
     DEFAULT_HEARTBEAT_INTERVAL_SECS, DEFAULT_HEARTBEAT_TIMEOUT_SECS, DEFAULT_MAX_BODY_BYTES,
     DEFAULT_RETENTION_SECS,
 };
@@ -34,47 +34,47 @@ pub struct EdgeConfig {
 impl EdgeConfig {
     pub fn from_args_and_env() -> Result<Self> {
         let mut cfg = Self {
-            ingress_addr: env_or("PIERLINK_INGRESS_ADDR", "0.0.0.0:8443"),
-            tunnel_addr: env_or("PIERLINK_TUNNEL_ADDR", "0.0.0.0:9443"),
-            admin_addr: env_or("PIERLINK_ADMIN_ADDR", "0.0.0.0:9480"),
-            base_domain: env_or("PIERLINK_BASE_DOMAIN", "localtest.me"),
-            public_scheme: env_or("PIERLINK_PUBLIC_SCHEME", "https"),
-            public_port: env::var("PIERLINK_PUBLIC_PORT")
+            ingress_addr: env_or("TUNBAY_INGRESS_ADDR", "0.0.0.0:8443"),
+            tunnel_addr: env_or("TUNBAY_TUNNEL_ADDR", "0.0.0.0:9443"),
+            admin_addr: env_or("TUNBAY_ADMIN_ADDR", "0.0.0.0:9480"),
+            base_domain: env_or("TUNBAY_BASE_DOMAIN", "localtest.me"),
+            public_scheme: env_or("TUNBAY_PUBLIC_SCHEME", "https"),
+            public_port: env::var("TUNBAY_PUBLIC_PORT")
                 .ok()
                 .and_then(|v| v.parse().ok())
                 .or(Some(8443)),
-            db_path: PathBuf::from(env_or("PIERLINK_DB_PATH", "./data/pierlink.db")),
-            tls_cert: env::var("PIERLINK_TLS_CERT").ok().map(PathBuf::from),
-            tls_key: env::var("PIERLINK_TLS_KEY").ok().map(PathBuf::from),
-            no_tls: env::var("PIERLINK_NO_TLS")
+            db_path: PathBuf::from(env_or("TUNBAY_DB_PATH", "./data/tunbay.db")),
+            tls_cert: env::var("TUNBAY_TLS_CERT").ok().map(PathBuf::from),
+            tls_key: env::var("TUNBAY_TLS_KEY").ok().map(PathBuf::from),
+            no_tls: env::var("TUNBAY_NO_TLS")
                 .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
                 .unwrap_or(false),
-            max_body_bytes: env::var("PIERLINK_MAX_BODY_BYTES")
+            max_body_bytes: env::var("TUNBAY_MAX_BODY_BYTES")
                 .ok()
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(DEFAULT_MAX_BODY_BYTES),
-            retention_secs: env::var("PIERLINK_RETENTION_SECS")
+            retention_secs: env::var("TUNBAY_RETENTION_SECS")
                 .ok()
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(DEFAULT_RETENTION_SECS),
-            cleanup_interval_secs: env::var("PIERLINK_CLEANUP_INTERVAL_SECS")
+            cleanup_interval_secs: env::var("TUNBAY_CLEANUP_INTERVAL_SECS")
                 .ok()
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(60),
-            heartbeat_interval_secs: env::var("PIERLINK_HEARTBEAT_INTERVAL_SECS")
+            heartbeat_interval_secs: env::var("TUNBAY_HEARTBEAT_INTERVAL_SECS")
                 .ok()
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(DEFAULT_HEARTBEAT_INTERVAL_SECS),
-            heartbeat_timeout_secs: env::var("PIERLINK_HEARTBEAT_TIMEOUT_SECS")
+            heartbeat_timeout_secs: env::var("TUNBAY_HEARTBEAT_TIMEOUT_SECS")
                 .ok()
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(DEFAULT_HEARTBEAT_TIMEOUT_SECS),
-            live_ack_timeout_ms: env::var("PIERLINK_LIVE_ACK_TIMEOUT_MS")
+            live_ack_timeout_ms: env::var("TUNBAY_LIVE_ACK_TIMEOUT_MS")
                 .ok()
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(5_000),
-            required_token: env::var("PIERLINK_REQUIRED_TOKEN").ok().filter(|s| !s.is_empty()),
-            admin_token: env::var("PIERLINK_ADMIN_TOKEN").ok().filter(|s| !s.is_empty()),
+            required_token: env::var("TUNBAY_REQUIRED_TOKEN").ok().filter(|s| !s.is_empty()),
+            admin_token: env::var("TUNBAY_ADMIN_TOKEN").ok().filter(|s| !s.is_empty()),
         };
 
         let mut args = env::args().skip(1);
@@ -138,7 +138,7 @@ impl EdgeConfig {
         }
 
         if cfg.no_tls {
-            if env::var("PIERLINK_PUBLIC_SCHEME").is_err() && cfg.public_scheme == "https" {
+            if env::var("TUNBAY_PUBLIC_SCHEME").is_err() && cfg.public_scheme == "https" {
                 cfg.public_scheme = "http".into();
             }
         } else if cfg.tls_cert.is_none() || cfg.tls_key.is_none() {
@@ -180,7 +180,7 @@ fn next_val(args: &mut impl Iterator<Item = String>, flag: &str) -> Result<Strin
 
 fn print_help() {
     println!(
-        "pierlink-edge — Pierlink v0.1 Webhook Edge Relay
+        "tunbay-edge — Tunbay v0.1 Webhook Edge Relay
 
 OPTIONS:
   --ingress-addr <addr>            Webhook ingress bind address [default: 0.0.0.0:8443]
@@ -189,7 +189,7 @@ OPTIONS:
   --base-domain <domain>           Wildcard base domain [default: localtest.me]
   --public-scheme <http|https>     Public URL scheme [default: https]
   --public-port <port>             Public URL port (0 to omit) [default: 8443]
-  --db-path <path>                 SQLite database path [default: ./data/pierlink.db]
+  --db-path <path>                 SQLite database path [default: ./data/tunbay.db]
   --tls-cert <path>                TLS certificate PEM path
   --tls-key <path>                 TLS private key PEM path
   --no-tls                         Run ingress and tunnel without TLS (local debug only)

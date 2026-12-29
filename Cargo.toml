@@ -1,9 +1,9 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/pierlink-proto",
-    "crates/pierlink-edge",
-    "crates/pierlink-cli",
+    "crates/tunbay-proto",
+    "crates/tunbay-edge",
+    "crates/tunbay",
 ]
 
 [workspace.package]
@@ -11,9 +11,11 @@ version = "0.1.0"
 edition = "2021"
 license = "MIT"
 rust-version = "1.78"
+repository = "https://github.com/tunbay-rs/tunbay"
+homepage = "https://tunbay.net"
 
 [workspace.dependencies]
-pierlink-proto = { path = "crates/pierlink-proto" }
+tunbay-proto = { version = "0.1.0", path = "crates/tunbay-proto" }
 anyhow = "1.0"
 axum = "0.8"
 base64 = "0.23"

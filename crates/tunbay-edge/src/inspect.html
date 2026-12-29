@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Pierlink — Webhook Inspect &amp; Replay</title>
+  <title>Tunbay — Webhook Inspect &amp; Replay</title>
   <style>
     :root {
       --bg: #0b0f17;
@@ -558,7 +558,7 @@
     <header class="topbar">
       <div class="brand">
         <div class="logo">P</div>
-        <span>Pierlink</span>
+        <span>Tunbay</span>
         <span id="connPill" class="conn-pill offline">
           <span class="dot"></span>
           <span id="connText"></span>
@@ -610,7 +610,7 @@
   <script>
     const I18N = {
       "zh-CN": {
-        pageTitle: "Pierlink — Webhook 查看与一键重放",
+        pageTitle: "Tunbay — Webhook 查看与一键重放",
         onlineCount: "{n} 在线",
         offlineBuffering: "离线（边缘缓存中）",
         noActiveTunnel: "无活跃隧道连接",
@@ -665,7 +665,7 @@
         errUnauthorized: "未授权（请输入管理端 Token）",
       },
       "zh-TW": {
-        pageTitle: "Pierlink — Webhook 檢視與一鍵重放",
+        pageTitle: "Tunbay — Webhook 檢視與一鍵重放",
         onlineCount: "{n} 在線",
         offlineBuffering: "離線（邊緣快取中）",
         noActiveTunnel: "無活躍通道連線",
@@ -720,7 +720,7 @@
         errUnauthorized: "未授權（請輸入管理端 Token）",
       },
       "en": {
-        pageTitle: "Pierlink — Webhook Inspect & Replay",
+        pageTitle: "Tunbay — Webhook Inspect & Replay",
         onlineCount: "{n} online",
         offlineBuffering: "offline (buffering)",
         noActiveTunnel: "no active tunnel",
@@ -775,7 +775,7 @@
         errUnauthorized: "Unauthorized (enter admin token)",
       },
       "es": {
-        pageTitle: "Pierlink — Inspección y Reenvío de Webhooks",
+        pageTitle: "Tunbay — Inspección y Reenvío de Webhooks",
         onlineCount: "{n} en línea",
         offlineBuffering: "sin conexión (en búfer)",
         noActiveTunnel: "sin túnel activo",
@@ -830,7 +830,7 @@
         errUnauthorized: "No autorizado (introduce el token de administrador)",
       },
       "ja": {
-        pageTitle: "Pierlink — Webhook 検査・ワンクリック再送",
+        pageTitle: "Tunbay — Webhook 検査・ワンクリック再送",
         onlineCount: "{n} オンライン",
         offlineBuffering: "オフライン（エッジ保存中）",
         noActiveTunnel: "有効なトンネルなし",
@@ -887,7 +887,7 @@
     };
 
     function detectInitialLang() {
-      const saved = localStorage.getItem("pierlink_lang");
+      const saved = localStorage.getItem("tunbay_lang");
       if (saved && I18N[saved]) return saved;
       return "en";
     }
@@ -902,7 +902,7 @@
       events: [],
       allEventsForCounts: [],
       sessions: [],
-      token: localStorage.getItem("pierlink_admin_token") || "",
+      token: localStorage.getItem("tunbay_admin_token") || "",
       timer: null,
       busyReplay: false,
       inFlight: false,
@@ -1491,7 +1491,7 @@
       const next = e.target.value;
       if (!I18N[next]) return;
       state.lang = next;
-      localStorage.setItem("pierlink_lang", next);
+      localStorage.setItem("tunbay_lang", next);
       applyStaticI18n();
       renderSessions();
       renderList();
@@ -1500,7 +1500,7 @@
 
     $("saveTokenBtn").addEventListener("click", () => {
       state.token = $("tokenInput").value.trim();
-      localStorage.setItem("pierlink_admin_token", state.token);
+      localStorage.setItem("tunbay_admin_token", state.token);
       refreshAll();
     });
 

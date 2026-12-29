@@ -16,7 +16,7 @@ use http_body_util_compat::collect_body_limited;
 use hyper::server::conn::http1;
 use hyper_util::rt::TokioIo;
 use hyper_util::service::TowerToHyperService;
-use pierlink_proto::{
+use tunbay_proto::{
     extract_subdomain_from_host, is_hop_by_hop_header, validate_subdomain, HeaderPair,
     IngressResponse,
 };
@@ -107,7 +107,7 @@ async fn handle_ingress(State(state): State<IngressState>, req: Request<Body>) -
         .and_then(|host| extract_subdomain_from_host(host, &state.cfg.base_domain))
         .or_else(|| {
             headers
-                .get("x-pierlink-subdomain")
+                .get("x-tunbay-subdomain")
                 .and_then(|v| v.to_str().ok())
                 .map(ToOwned::to_owned)
         });
@@ -128,7 +128,7 @@ async fn handle_ingress(State(state): State<IngressState>, req: Request<Body>) -
                 StatusCode::NOT_FOUND,
                 Json(serde_json::json!({
                     "error": "unknown_host",
-                    "message": format!("expected <subdomain>.{} or X-Pierlink-Subdomain header", state.cfg.base_domain)
+                    "message": format!("expected <subdomain>.{} or X-Tunbay-Subdomain header", state.cfg.base_domain)
                 })),
             )
                 .into_response();
@@ -268,7 +268,7 @@ fn build_live_response(
         if let Some(headers) = outcome.resp_headers {
             let resp_headers = resp.headers_mut();
             for (k, v) in headers {
-                if is_hop_by_hop_header(&k) || k.to_ascii_lowercase().starts_with("x-pierlink-") {
+                if is_hop_by_hop_header(&k) || k.to_ascii_lowercase().starts_with("x-tunbay-") {
                     continue;
                 }
                 if let (Ok(name), Ok(val)) = (
@@ -281,7 +281,7 @@ fn build_live_response(
         }
 
         if let Ok(v) = HeaderValue::from_str(&outcome.latency_ms.to_string()) {
-            resp.headers_mut().insert("x-pierlink-latency-ms", v);
+            resp.headers_mut().insert("x-tunbay-latency-ms", v);
         }
         return with_event_headers(resp, event_id, seq, outcome.status.as_str());
     }
@@ -306,13 +306,13 @@ fn build_live_response(
 fn with_event_headers(mut resp: Response, event_id: &str, seq: u64, status: &str) -> Response {
     let h = resp.headers_mut();
     if let Ok(v) = HeaderValue::from_str(event_id) {
-        h.insert("x-pierlink-event-id", v);
+        h.insert("x-tunbay-event-id", v);
     }
     if let Ok(v) = HeaderValue::from_str(&seq.to_string()) {
-        h.insert("x-pierlink-seq", v);
+        h.insert("x-tunbay-seq", v);
     }
     if let Ok(v) = HeaderValue::from_str(status) {
-        h.insert("x-pierlink-status", v);
+        h.insert("x-tunbay-status", v);
     }
     resp
 }

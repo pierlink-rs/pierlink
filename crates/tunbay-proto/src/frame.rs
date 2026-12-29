@@ -1,7 +1,7 @@
 use crate::types::HeaderPair;
 use serde::{Deserialize, Serialize};
 
-/// Frames sent from `pierlink-cli` to `pierlink-edge`.
+/// Frames sent from `tunbay` to `tunbay-edge`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ClientFrame {
@@ -33,7 +33,7 @@ pub enum ClientFrame {
     },
 }
 
-/// Frames sent from `pierlink-edge` to `pierlink-cli`.
+/// Frames sent from `tunbay-edge` to `tunbay`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ServerFrame {
