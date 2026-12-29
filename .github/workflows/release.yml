@@ -1,0 +1,173 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  SQLITE_AMALGAMATION_URL: https://www.sqlite.org/2026/sqlite-amalgamation-3550000.zip
+  SQLITE_AMALGAMATION_SHA3_256: d1ae05ff834bde94ce8d795034d3727ea12fae09711b96703539ba580b824214
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-musl
+            os: ubuntu-latest
+            is_musl: true
+          - target: aarch64-unknown-linux-musl
+            os: ubuntu-24.04-arm
+            is_musl: true
+          - target: aarch64-apple-darwin
+            os: macos-latest
+            is_musl: false
+          - target: x86_64-apple-darwin
+            os: macos-latest
+            is_musl: false
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Cargo dependencies and build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+
+      - name: Install musl-tools
+        if: matrix.is_musl
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends musl-tools unzip
+
+      - name: Build static libsqlite3.a for musl
+        if: matrix.is_musl
+        shell: bash
+        run: |
+          set -euo pipefail
+          SQLITE_WORK="${RUNNER_TEMP}/sqlite-musl"
+          mkdir -p "${SQLITE_WORK}"
+          curl -fsSL -o "${SQLITE_WORK}/sqlite.zip" "${SQLITE_AMALGAMATION_URL}"
+          python3 - "${SQLITE_WORK}/sqlite.zip" "${SQLITE_AMALGAMATION_SHA3_256}" <<'PY'
+          import hashlib, sys
+          path, expected = sys.argv[1], sys.argv[2]
+          h = hashlib.sha3_256()
+          with open(path, "rb") as f:
+              for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                  h.update(chunk)
+          actual = h.hexdigest()
+          if actual != expected:
+              raise SystemExit(f"SHA3-256 mismatch: expected {expected}, got {actual}")
+          print(f"Verified SQLite SHA3-256: {actual}")
+          PY
+          unzip -q "${SQLITE_WORK}/sqlite.zip" -d "${SQLITE_WORK}"
+          SRC_DIR="$(find "${SQLITE_WORK}" -maxdepth 1 -type d -name 'sqlite-amalgamation-*' | head -n1)"
+          musl-gcc -O2 \
+            -DSQLITE_THREADSAFE=1 \
+            -DSQLITE_OMIT_LOAD_EXTENSION \
+            -DSQLITE_DEFAULT_MEMSTATUS=0 \
+            -c "${SRC_DIR}/sqlite3.c" \
+            -o "${SQLITE_WORK}/sqlite3.o"
+          ar rcs "${SQLITE_WORK}/libsqlite3.a" "${SQLITE_WORK}/sqlite3.o"
+          CC_ENV_KEY="CC_$(echo "${{ matrix.target }}" | tr '-' '_')"
+          echo "${CC_ENV_KEY}=musl-gcc" >> "${GITHUB_ENV}"
+          echo "RUSTFLAGS=-L native=${SQLITE_WORK} -C target-feature=+crt-static" >> "${GITHUB_ENV}"
+
+      - name: Build release binaries
+        run: |
+          cargo build --release --locked \
+            --target "${{ matrix.target }}" \
+            -p tunbay -p tunbay-edge
+
+      - name: Strip and verify binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="target/${{ matrix.target }}/release"
+          if [[ "${{ matrix.is_musl }}" == "true" ]]; then
+            strip "${OUT}/tunbay" "${OUT}/tunbay-edge"
+            file "${OUT}/tunbay" "${OUT}/tunbay-edge"
+            ldd "${OUT}/tunbay-edge" 2>&1 || true
+          else
+            strip -x "${OUT}/tunbay" "${OUT}/tunbay-edge"
+            file "${OUT}/tunbay" "${OUT}/tunbay-edge"
+          fi
+
+      - name: Package release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF_NAME}"
+          else
+            VERSION="sha-${GITHUB_SHA::7}"
+          fi
+          TARGET="${{ matrix.target }}"
+          OUT="target/${TARGET}/release"
+          STAGE="${RUNNER_TEMP}/stage-${TARGET}"
+          mkdir -p dist "${STAGE}"
+          cp "${OUT}/tunbay" "${OUT}/tunbay-edge" "${STAGE}/"
+          chmod 0755 "${STAGE}/tunbay" "${STAGE}/tunbay-edge"
+          tar -czf "dist/tunbay-${VERSION}-${TARGET}.tar.gz" -C "${STAGE}" tunbay tunbay-edge
+          if [[ "${{ matrix.is_musl }}" == "true" ]]; then
+            cp "${STAGE}/tunbay-edge" "dist/tunbay-edge-${TARGET}"
+          fi
+          ls -lh dist/
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: Checksums & Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: dist-*
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          ls -lh
+
+      - name: Upload combined checksums artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SHA256SUMS
+          path: dist/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Create GitHub Release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          files: dist/*
+          generate_release_notes: true
+          fail_on_unmatched_files: true

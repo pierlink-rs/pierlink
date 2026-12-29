@@ -1,0 +1,38 @@
+[Unit]
+Description=Caddy Reverse Proxy (Cloudflare DNS-01 TLS)
+Documentation=https://caddyserver.com/docs/
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=notify
+User=caddy
+Group=caddy
+Environment=HOME=/var/lib/caddy
+Environment=XDG_DATA_HOME=/var/lib/caddy/.local/share
+Environment=XDG_CONFIG_HOME=/var/lib/caddy/.config
+EnvironmentFile=/etc/caddy/caddy.env
+# Do NOT pass --environ here, otherwise CF_API_TOKEN is printed to journald.
+ExecStart=/usr/local/bin/caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+ExecReload=/usr/local/bin/caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile --force
+TimeoutStopSec=10
+Restart=always
+RestartSec=3
+LimitNOFILE=65536
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=caddy
+
+# Allow non-root caddy user to bind TCP/UDP 80 and 443
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+StateDirectory=caddy
+ReadWritePaths=/var/lib/caddy
+
+[Install]
+WantedBy=multi-user.target

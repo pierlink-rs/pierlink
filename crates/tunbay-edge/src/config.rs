@@ -18,6 +18,7 @@ pub struct EdgeConfig {
     pub tls_cert: Option<PathBuf>,
     pub tls_key: Option<PathBuf>,
     pub no_tls: bool,
+    pub ingress_no_tls: bool,
     pub max_body_bytes: usize,
     pub retention_secs: i64,
     pub cleanup_interval_secs: u64,
@@ -39,14 +40,18 @@ impl EdgeConfig {
             admin_addr: env_or("TUNBAY_ADMIN_ADDR", "0.0.0.0:9480"),
             base_domain: env_or("TUNBAY_BASE_DOMAIN", "localtest.me"),
             public_scheme: env_or("TUNBAY_PUBLIC_SCHEME", "https"),
-            public_port: env::var("TUNBAY_PUBLIC_PORT")
-                .ok()
-                .and_then(|v| v.parse().ok())
-                .or(Some(8443)),
+            public_port: match env::var("TUNBAY_PUBLIC_PORT") {
+                Ok(v) if v.trim().is_empty() || v.trim() == "0" => None,
+                Ok(v) => Some(v.trim().parse().context("invalid TUNBAY_PUBLIC_PORT")?),
+                Err(_) => Some(8443),
+            },
             db_path: PathBuf::from(env_or("TUNBAY_DB_PATH", "./data/tunbay.db")),
             tls_cert: env::var("TUNBAY_TLS_CERT").ok().map(PathBuf::from),
             tls_key: env::var("TUNBAY_TLS_KEY").ok().map(PathBuf::from),
             no_tls: env::var("TUNBAY_NO_TLS")
+                .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+                .unwrap_or(false),
+            ingress_no_tls: env::var("TUNBAY_INGRESS_NO_TLS")
                 .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
                 .unwrap_or(false),
             max_body_bytes: env::var("TUNBAY_MAX_BODY_BYTES")
@@ -101,6 +106,7 @@ impl EdgeConfig {
                 "--tls-cert" => cfg.tls_cert = Some(PathBuf::from(next_val(&mut args, &arg)?)),
                 "--tls-key" => cfg.tls_key = Some(PathBuf::from(next_val(&mut args, &arg)?)),
                 "--no-tls" => cfg.no_tls = true,
+                "--ingress-no-tls" => cfg.ingress_no_tls = true,
                 "--max-body-bytes" => {
                     cfg.max_body_bytes = next_val(&mut args, &arg)?
                         .parse()
@@ -193,6 +199,7 @@ OPTIONS:
   --tls-cert <path>                TLS certificate PEM path
   --tls-key <path>                 TLS private key PEM path
   --no-tls                         Run ingress and tunnel without TLS (local debug only)
+  --ingress-no-tls                 Serve plain HTTP on ingress (behind Caddy) while keeping TLS on tunnel
   --max-body-bytes <n>             Max webhook payload bytes [default: 524288]
   --retention-secs <n>             Event retention TTL seconds [default: 86400]
   --cleanup-interval-secs <n>      Background expiry cleanup interval [default: 60]

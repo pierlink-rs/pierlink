@@ -11,6 +11,7 @@ use chrono::Utc;
 use config::EdgeConfig;
 use rand::RngCore;
 use registry::SessionRegistry;
+use std::io::IsTerminal;
 use std::sync::Arc;
 use std::time::Duration;
 use store::EventStore;
@@ -37,7 +38,10 @@ pub fn new_uuid_v4() -> String {
 async fn main() -> Result<()> {
     let filter = EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| EnvFilter::new("info,tunbay_edge=debug"));
-    tracing_subscriber::fmt().with_env_filter(filter).init();
+    tracing_subscriber::fmt()
+        .with_env_filter(filter)
+        .with_ansi(std::io::stdout().is_terminal())
+        .init();
 
     let cfg = Arc::new(EdgeConfig::from_args_and_env()?);
     let store = EventStore::open(&cfg.db_path)?;
@@ -53,10 +57,19 @@ async fn main() -> Result<()> {
         Some(tls::build_tls_acceptor(cert, key)?)
     };
 
+    let tunnel_tls = tls_acceptor.clone();
+    let ingress_tls = if cfg.ingress_no_tls {
+        None
+    } else {
+        tls_acceptor
+    };
+
     info!(
         db_path = %cfg.db_path.display(),
         max_body_bytes = cfg.max_body_bytes,
         retention_secs = cfg.retention_secs,
+        ingress_tls = ingress_tls.is_some(),
+        tunnel_tls = tunnel_tls.is_some(),
         "tunbay-edge starting"
     );
 
@@ -81,13 +94,13 @@ async fn main() -> Result<()> {
         cfg.clone(),
         store.clone(),
         registry.clone(),
-        tls_acceptor.clone(),
+        tunnel_tls,
     );
     let ingress_fut = ingress::run_ingress_server(
         cfg.clone(),
         store.clone(),
         registry.clone(),
-        tls_acceptor,
+        ingress_tls,
     );
     let admin_fut = admin::run_admin_server(cfg.clone(), store.clone(), registry.clone());
 
@@ -95,10 +108,37 @@ async fn main() -> Result<()> {
         res = tunnel_fut => res?,
         res = ingress_fut => res?,
         res = admin_fut => res?,
-        _ = tokio::signal::ctrl_c() => {
+        _ = shutdown_signal() => {
             info!("shutdown signal received, exiting tunbay-edge");
         }
     }
 
     Ok(())
+}
+
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        let _ = tokio::signal::ctrl_c().await;
+    };
+
+    #[cfg(unix)]
+    let terminate = async {
+        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            Ok(mut sig) => {
+                sig.recv().await;
+            }
+            Err(e) => {
+                warn!(error = %e, "failed to install SIGTERM handler");
+                std::future::pending::<()>().await;
+            }
+        }
+    };
+
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+
+    tokio::select! {
+        _ = ctrl_c => {}
+        _ = terminate => {}
+    }
 }

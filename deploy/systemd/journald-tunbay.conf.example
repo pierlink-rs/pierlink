@@ -1,0 +1,10 @@
+# Install to /etc/systemd/journald.conf.d/tunbay.conf on the VPS, then run:
+#   sudo systemctl restart systemd-journald
+# Caps journald disk usage to protect small VPS disks.
+
+[Journal]
+SystemMaxUse=100M
+SystemKeepFree=500M
+MaxRetentionSec=7day
+MaxFileSec=1day
+Compress=yes

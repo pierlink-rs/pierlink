@@ -1,0 +1,32 @@
+{
+	# Keep admin API bound to localhost so `caddy reload` works without exposing it publicly.
+	admin 127.0.0.1:2019
+	# Disable access-log bloat on small VPS disks; rely on bounded journald logs.
+	log {
+		level WARN
+	}
+}
+
+tunbay.net, *.tunbay.net {
+	tls {
+		dns cloudflare {env.CF_API_TOKEN}
+		# Use Cloudflare public DNS for propagation checks behind split-horizon / VPS resolvers.
+		resolvers 1.1.1.1 1.0.0.1
+	}
+
+	# Reject oversized bodies early at the proxy layer (match or slightly exceed TUNBAY_MAX_BODY_BYTES).
+	request_body {
+		max_size 2MB
+	}
+
+	# Optional fast health check handled directly by tunbay-edge ingress (GET /_health -> 200 {"ok":true}).
+	reverse_proxy 127.0.0.1:8443 {
+		header_up Host {host}
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+		# Flush immediately for future streaming/SSE/WebSocket support.
+		# Note: tunbay-edge v0.1 currently buffers HTTP webhooks only (no WS Upgrade yet).
+		flush_interval -1
+	}
+}

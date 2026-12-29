@@ -1,0 +1,39 @@
+[Unit]
+Description=Tunbay Edge Webhook Relay
+Documentation=https://github.com/tunbay-rs/tunbay
+After=network-online.target caddy.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tunbay
+Group=tunbay
+WorkingDirectory=/var/lib/tunbay
+EnvironmentFile=/etc/tunbay/edge.env
+ExecStart=/usr/local/bin/tunbay-edge --ingress-no-tls
+Restart=always
+RestartSec=3
+TimeoutStopSec=15
+KillSignal=SIGTERM
+
+# Logging goes to journald (bounded via /etc/systemd/journald.conf.d/tunbay.conf)
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=tunbay-edge
+
+# File descriptor limit for concurrent webhooks and tunnel sessions
+LimitNOFILE=65536
+
+# Security hardening (edge binds unprivileged ports 8443/9443/9480)
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/tunbay
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=true
+RestrictRealtime=true
+
+[Install]
+WantedBy=multi-user.target
