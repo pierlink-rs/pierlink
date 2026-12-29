@@ -1,0 +1,12 @@
+{
+    "$schema": "https://glama.ai/mcp/schemas/server.json",
+    "maintainers": [
+        "fqy2000"
+    ],
+    "name": "tunbay",
+    "description": "Self-hosted webhook debugging tunnel in Rust with a built-in stdio MCP server so AI agents can open public URLs, inspect traffic, and replay webhooks.",
+    "type": "mcp_server",
+    "transport": [
+        "stdio"
+    ]
+}
