@@ -5,6 +5,12 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      include_macos:
+        description: "Include macOS builds (may queue on GitHub arm64 runners)"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -21,23 +27,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - target: x86_64-unknown-linux-musl
-            os: ubuntu-latest
-            is_musl: true
-          - target: aarch64-unknown-linux-musl
-            os: ubuntu-24.04-arm
-            is_musl: true
-          - target: aarch64-apple-darwin
-            os: macos-latest
-            is_musl: false
-          - target: x86_64-apple-darwin
-            os: macos-latest
-            is_musl: false
+        include: ${{ fromJSON((github.event_name == 'push' || inputs.include_macos) && '[{"target":"x86_64-unknown-linux-musl","os":"ubuntu-latest","is_musl":true},{"target":"aarch64-unknown-linux-musl","os":"ubuntu-24.04-arm","is_musl":true},{"target":"aarch64-apple-darwin","os":"macos-latest","is_musl":false},{"target":"x86_64-apple-darwin","os":"macos-15-intel","is_musl":false}]' || '[{"target":"x86_64-unknown-linux-musl","os":"ubuntu-latest","is_musl":true},{"target":"aarch64-unknown-linux-musl","os":"ubuntu-24.04-arm","is_musl":true}]') }}
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -130,7 +124,7 @@ jobs:
           ls -lh dist/
 
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dist-${{ matrix.target }}
           path: dist/*
@@ -142,7 +136,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download all build artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: dist
           pattern: dist-*
@@ -158,7 +152,7 @@ jobs:
           ls -lh
 
       - name: Upload combined checksums artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: SHA256SUMS
           path: dist/SHA256SUMS.txt
